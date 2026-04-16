@@ -14,8 +14,8 @@ PASSWORD_HASHERS = [
 ]
 
 # Rate Limiting in Tests deaktivieren
-REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = []  # type: ignore[index]
-REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {}  # type: ignore[index]
+REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = []  # type: ignore[index]  # noqa: F405
+REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {}  # type: ignore[index]  # noqa: F405
 
 # Cache: LocMem statt Redis in Tests
 CACHES = {

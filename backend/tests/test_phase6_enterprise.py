@@ -3,9 +3,8 @@ import io
 
 import pytest
 from django.core.cache import cache
-from django.test import RequestFactory
 from rest_framework.test import APIClient
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 from apps.leads.models import Lead, LeadDatei, Wiedervorlage, Benachrichtigung
 from tests.factories import UserFactory, LeadFactory

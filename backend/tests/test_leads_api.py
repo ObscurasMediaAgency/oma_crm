@@ -148,7 +148,7 @@ class TestLeadsAPI:
     # --- Phase 1: Bulk-Aktionen ---
     def test_bulk_delete(self):
         leads = LeadFactory.create_batch(3, erfasst_von=self.user)
-        ids = [l.id for l in leads[:2]]
+        ids = [lead.id for lead in leads[:2]]
         resp = self.client.post('/api/v1/leads/bulk-delete/', {'ids': ids}, format='json')
         assert resp.status_code == 200
         assert resp.json()['deleted'] == 2
@@ -162,7 +162,7 @@ class TestLeadsAPI:
 
     def test_bulk_update_potenzial(self):
         leads = LeadFactory.create_batch(2, erfasst_von=self.user)
-        ids = [l.id for l in leads]
+        ids = [lead.id for lead in leads]
         resp = self.client.post('/api/v1/leads/bulk-update/', {
             'ids': ids,
             'updates': {'potenzial': 'HOCH'},
@@ -352,7 +352,7 @@ class TestPhase3API:
     # --- Aktivitäten-Log ---
     def test_aktivitaeten_created_on_lead_create(self):
         # A new lead should auto-create an ERSTELLT activity
-        lead = LeadFactory(erfasst_von=self.user)
+        LeadFactory(erfasst_von=self.user)
         # Creating via API triggers aktivitaet
         new_lead = self.client.post('/api/v1/leads/', {
             'firmenname': 'Audit Test GmbH', 'branche': 'IT', 'ort': 'Berlin',
@@ -566,7 +566,7 @@ class TestPhase4API:
         resp = self.client.post('/api/v1/leads/import-csv/', {'file': upload}, format='multipart')
         assert resp.status_code == 201
         logs = self.client.get('/api/v1/import-export-logs/')
-        log_entry = next(l for l in logs.json()['results'] if l['aktion'] == 'IMPORT')
+        log_entry = next(entry for entry in logs.json()['results'] if entry['aktion'] == 'IMPORT')
         assert log_entry['dateiname'] == 'test.csv'
         assert log_entry['anzahl_datensaetze'] == 1
 

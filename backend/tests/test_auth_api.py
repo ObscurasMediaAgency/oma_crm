@@ -1,6 +1,5 @@
 import pytest
 from rest_framework.test import APIClient
-from apps.accounts.models import User
 from tests.factories import UserFactory, AdminFactory
 
 

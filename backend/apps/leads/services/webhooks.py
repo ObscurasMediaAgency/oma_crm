@@ -13,7 +13,7 @@ TIMEOUT = 5
 
 def dispatch_webhook(event: str, payload: dict) -> None:
     """Sendet ein Event an alle aktiven Webhooks für diesen Event-Typ."""
-    from apps.leads.models import Webhook, WebhookLog
+    from apps.leads.models import Webhook
 
     webhooks = Webhook.objects.filter(event=event, aktiv=True)
     for wh in webhooks:

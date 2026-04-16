@@ -103,7 +103,7 @@ class TestLeadModel:
 
     def test_ordering_nach_datum_desc(self):
         """Leads werden nach Datum absteigend sortiert."""
-        lead1 = LeadFactory()
-        lead2 = LeadFactory()
+        LeadFactory()
+        LeadFactory()
         leads = list(Lead.objects.all())
         assert leads[0].id >= leads[-1].id

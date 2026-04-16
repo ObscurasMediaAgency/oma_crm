@@ -2,17 +2,19 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Lead, LeadStats, PaginatedResponse } from '../models/interfaces';
+import { BulkResult, DuplicateResult, ImportResult, Kommentar, Lead, LeadStats, PaginatedResponse } from '../models/interfaces';
 import { LoggingService } from './logging.service';
 
 @Injectable({ providedIn: 'root' })
 export class LeadService {
   private readonly apiUrl = `${environment.apiUrl}/leads`;
+  private readonly kommentarUrl = `${environment.apiUrl}/kommentare`;
 
   constructor(private http: HttpClient, private logger: LoggingService) {}
 
   getLeads(params?: {
     page?: number;
+    page_size?: number;
     search?: string;
     ordering?: string;
     potenzial?: string;
@@ -59,5 +61,46 @@ export class LeadService {
   exportCsv(): void {
     this.logger.info('CSV-Export gestartet');
     window.open(`${this.apiUrl}/export/?format=csv`, '_blank');
+  }
+
+  // --- Phase 1 Features ---
+
+  checkDuplicates(firmenname: string, website: string, excludeId?: number): Observable<{ duplicates: DuplicateResult[] }> {
+    return this.http.post<{ duplicates: DuplicateResult[] }>(`${this.apiUrl}/check-duplicates/`, {
+      firmenname, website, exclude_id: excludeId
+    });
+  }
+
+  importCsv(file: File): Observable<ImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ImportResult>(`${this.apiUrl}/import-csv/`, formData).pipe(
+      tap(result => this.logger.info(`CSV-Import: ${result.created} erstellt, ${result.total_errors} Fehler`))
+    );
+  }
+
+  bulkDelete(ids: number[]): Observable<BulkResult> {
+    return this.http.post<BulkResult>(`${this.apiUrl}/bulk-delete/`, { ids }).pipe(
+      tap(result => this.logger.info(`Bulk-Delete: ${result.deleted} gelöscht`))
+    );
+  }
+
+  bulkUpdate(ids: number[], updates: Record<string, string>): Observable<BulkResult> {
+    return this.http.post<BulkResult>(`${this.apiUrl}/bulk-update/`, { ids, updates }).pipe(
+      tap(result => this.logger.info(`Bulk-Update: ${result.updated} aktualisiert`))
+    );
+  }
+
+  // Kommentare
+  getKommentare(leadId: number): Observable<Kommentar[]> {
+    return this.http.get<Kommentar[]>(`${this.kommentarUrl}/`, { params: { lead: String(leadId) } });
+  }
+
+  addKommentar(leadId: number, text: string): Observable<Kommentar> {
+    return this.http.post<Kommentar>(`${this.kommentarUrl}/`, { lead: leadId, text });
+  }
+
+  deleteKommentar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.kommentarUrl}/${id}/`);
   }
 }

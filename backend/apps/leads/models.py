@@ -137,3 +137,27 @@ class Lead(models.Model):
             self.datum.strftime('%d.%m.%Y') if self.datum else '',
             str(self.erfasst_von) if self.erfasst_von else '',
         ]
+
+
+class Kommentar(models.Model):
+    """Kommentar / Notiz zu einem Lead."""
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        related_name='kommentare',
+    )
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='kommentare',
+    )
+    text = models.TextField()
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Kommentar'
+        verbose_name_plural = 'Kommentare'
+
+    def __str__(self):
+        return f'Kommentar von {self.autor} zu {self.lead} ({self.erstellt_am:%d.%m.%Y})'

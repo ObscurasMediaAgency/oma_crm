@@ -17,6 +17,35 @@ export interface Lead {
   erfasst_von_name?: string;
   erstellt_am?: string;
   aktualisiert_am?: string;
+  kommentare?: Kommentar[];
+  kommentar_count?: number;
+}
+
+export interface Kommentar {
+  id: number;
+  lead: number;
+  autor?: number;
+  autor_name: string;
+  text: string;
+  erstellt_am: string;
+}
+
+export interface DuplicateResult {
+  id: number;
+  firmenname: string;
+  website: string;
+  ort: string;
+}
+
+export interface ImportResult {
+  created: number;
+  errors: string[];
+  total_errors: number;
+}
+
+export interface BulkResult {
+  deleted?: number;
+  updated?: number;
 }
 
 export interface LeadStats {

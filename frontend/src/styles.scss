@@ -35,5 +35,24 @@ body {
   // Reset the user agent margin.
   margin: 0;
   height: 100%;
+
+  transition: background-color 0.3s ease, color 0.3s ease;
+
+  &.dark-theme {
+    color-scheme: dark;
+    @include mat.theme(
+      (
+        color: (
+          theme-type: dark,
+          primary: mat.$azure-palette,
+          tertiary: mat.$blue-palette,
+        ),
+        typography: Roboto,
+        density: 0,
+      )
+    );
+    background-color: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface);
+  }
 }
 /* You can add global styles to this file, and also import other style files */

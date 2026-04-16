@@ -28,22 +28,22 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 
 ---
 
-## 🔜 Phase 1 — Datenqualität & UX (Q3 2026)
+## ✅ Phase 1 — Datenqualität & UX (abgeschlossen)
 
 > *Aus Daten werden Entscheidungen.*
 
-- [ ] **Duplikat-Erkennung** — Warnung bei ähnlichen Firmennamen / Domains
-- [ ] **Bulk-Import** — CSV/Excel-Upload für bestehende Lead-Listen
-- [ ] **Bulk-Aktionen** — Mehrere Leads gleichzeitig bearbeiten / löschen
-- [ ] **Kommentar-Funktion** — Notizen und Verlauf pro Lead
-- [ ] **Validierungs-Verbesserung** — E-Mail-Format, URL-Prüfung, PLZ
-- [ ] **Pagination-Optionen** — 25 / 50 / 100 Leads pro Seite
-- [ ] **Frontend-Testsuite** — Karma/Jest für Components & Services
-- [ ] **Dark Mode** — Angular Material Theming
+- [x] **Duplikat-Erkennung** — Warnung bei ähnlichen Firmennamen / Domains
+- [x] **Bulk-Import** — CSV-Upload für bestehende Lead-Listen
+- [x] **Bulk-Aktionen** — Mehrere Leads gleichzeitig bearbeiten / löschen
+- [x] **Kommentar-Funktion** — Notizen und Verlauf pro Lead
+- [x] **Validierungs-Verbesserung** — E-Mail-Format, URL-Prüfung, PLZ
+- [x] **Pagination-Optionen** — 25 / 50 / 100 Leads pro Seite
+- [x] **Frontend-Testsuite** — Vitest für Services (16 Tests)
+- [x] **Dark Mode** — Angular Material Theming
 
 ---
 
-## 📊 Phase 2 — Analytics & Reporting (Q4 2026)
+## � Phase 2 — Analytics & Reporting (Q4 2026)
 
 > *Das große Bild sehen.*
 

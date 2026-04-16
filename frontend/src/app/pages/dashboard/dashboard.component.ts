@@ -1,8 +1,9 @@
 import { Component, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { SelectionModel } from '@angular/cdk/collections';
 import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
+import { MatPaginatorModule, MatPaginator, PageEvent } from '@angular/material/paginator';
 import { MatSortModule, MatSort } from '@angular/material/sort';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -13,10 +14,17 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatSelectModule } from '@angular/material/select';
+import { MatBadgeModule } from '@angular/material/badge';
 import { LeadService } from '../../services/lead.service';
 import { AuthService } from '../../services/auth.service';
 import { Lead, LeadStats } from '../../models/interfaces';
 import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-form-dialog.component';
+import { CsvImportDialogComponent } from '../../components/csv-import-dialog/csv-import-dialog.component';
+import { LeadDetailDialogComponent } from '../../components/lead-detail-dialog/lead-detail-dialog.component';
+import { ThemeService } from '../../services/theme.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -27,6 +35,7 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
     MatFormFieldModule, MatInputModule, MatButtonModule,
     MatIconModule, MatCardModule, MatChipsModule,
     MatTooltipModule, MatDialogModule, MatSnackBarModule,
+    MatCheckboxModule, MatMenuModule, MatSelectModule, MatBadgeModule,
   ],
   template: `
     <div class="dashboard">
@@ -38,8 +47,14 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
           <button mat-raised-button color="primary" (click)="openLeadDialog()">
             <mat-icon>add</mat-icon> Neuer Lead
           </button>
+          <button mat-stroked-button (click)="openImportDialog()">
+            <mat-icon>upload_file</mat-icon> CSV Import
+          </button>
           <button mat-stroked-button (click)="exportCsv()">
             <mat-icon>download</mat-icon> CSV Export
+          </button>
+          <button mat-icon-button (click)="themeService.toggleDarkMode()" [matTooltip]="themeService.isDark() ? 'Helles Design' : 'Dunkles Design'">
+            <mat-icon>{{ themeService.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
           </button>
           <button mat-icon-button (click)="auth.logout()" matTooltip="Abmelden">
             <mat-icon>logout</mat-icon>
@@ -75,26 +90,70 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
         </mat-card>
       </div>
 
-      <!-- Suchfeld -->
-      <mat-form-field appearance="outline" class="search-field">
-        <mat-label>Suche (Firma, Branche, Ort...)</mat-label>
-        <input matInput (keyup)="applyFilter($event)" placeholder="Suchbegriff eingeben" />
-        <mat-icon matSuffix>search</mat-icon>
-      </mat-form-field>
+      <!-- Bulk-Aktionen & Suche -->
+      <div class="toolbar">
+        @if (selection.hasValue()) {
+          <div class="bulk-actions">
+            <span class="selection-count">{{ selection.selected.length }} ausgewählt</span>
+            <button mat-stroked-button color="warn" (click)="bulkDelete()">
+              <mat-icon>delete_sweep</mat-icon> Löschen
+            </button>
+            <button mat-stroked-button [matMenuTriggerFor]="potenzialMenu">
+              <mat-icon>label</mat-icon> Potenzial setzen
+            </button>
+            <mat-menu #potenzialMenu="matMenu">
+              <button mat-menu-item (click)="bulkSetPotenzial('HOCH')">HOCH</button>
+              <button mat-menu-item (click)="bulkSetPotenzial('MITTEL')">MITTEL</button>
+              <button mat-menu-item (click)="bulkSetPotenzial('NIEDRIG')">NIEDRIG</button>
+            </mat-menu>
+            <button mat-stroked-button (click)="selection.clear()">
+              <mat-icon>deselect</mat-icon> Auswahl aufheben
+            </button>
+          </div>
+        }
+        <mat-form-field appearance="outline" class="search-field">
+          <mat-label>Suche (Firma, Branche, Ort...)</mat-label>
+          <input matInput [(ngModel)]="searchValue" (keyup)="applyFilter($event)" placeholder="Suchbegriff eingeben" />
+          <mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+      </div>
 
       <!-- Lead-Tabelle -->
       <div class="table-container mat-elevation-z2">
         <table mat-table [dataSource]="dataSource" matSort>
+          <!-- Checkbox -->
+          <ng-container matColumnDef="select">
+            <th mat-header-cell *matHeaderCellDef>
+              <mat-checkbox
+                (change)="$event ? toggleAllRows() : null"
+                [checked]="selection.hasValue() && isAllSelected()"
+                [indeterminate]="selection.hasValue() && !isAllSelected()">
+              </mat-checkbox>
+            </th>
+            <td mat-cell *matCellDef="let lead">
+              <mat-checkbox
+                (click)="$event.stopPropagation()"
+                (change)="$event ? selection.toggle(lead) : null"
+                [checked]="selection.isSelected(lead)">
+              </mat-checkbox>
+            </td>
+          </ng-container>
+
           <!-- NR -->
           <ng-container matColumnDef="nr">
             <th mat-header-cell *matHeaderCellDef>NR</th>
-            <td mat-cell *matCellDef="let lead; let i = index">{{ i + 1 }}</td>
+            <td mat-cell *matCellDef="let lead; let i = index">{{ paginator.pageIndex * paginator.pageSize + i + 1 }}</td>
           </ng-container>
 
           <!-- FIRMENNAME -->
           <ng-container matColumnDef="firmenname">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>FIRMENNAME</th>
-            <td mat-cell *matCellDef="let lead">{{ lead.firmenname }}</td>
+            <td mat-cell *matCellDef="let lead" class="clickable" (click)="openDetailDialog(lead)">
+              {{ lead.firmenname }}
+              @if (lead.kommentar_count) {
+                <mat-icon class="comment-icon" [matBadge]="lead.kommentar_count" matBadgeSize="small">comment</mat-icon>
+              }
+            </td>
           </ng-container>
 
           <!-- BRANCHE -->
@@ -117,7 +176,7 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
 
           <!-- GESAMT-SCORE -->
           <ng-container matColumnDef="gesamt_score">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>GESAMT-SCORE</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>SCORE</th>
             <td mat-cell *matCellDef="let lead">
               <span class="score-badge" [class]="getScoreClass(lead.gesamt_score)">
                 {{ lead.gesamt_score }}
@@ -137,9 +196,11 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
 
           <!-- SOCIAL MEDIA -->
           <ng-container matColumnDef="social_media">
-            <th mat-header-cell *matHeaderCellDef>SOCIAL MEDIA</th>
+            <th mat-header-cell *matHeaderCellDef>SOCIAL</th>
             <td mat-cell *matCellDef="let lead">
-              {{ lead.social_media ? 'JA' : 'NEIN' }}
+              <mat-icon [class.active-social]="lead.social_media">
+                {{ lead.social_media ? 'check_circle' : 'cancel' }}
+              </mat-icon>
             </td>
           </ng-container>
 
@@ -153,6 +214,9 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
           <ng-container matColumnDef="aktionen">
             <th mat-header-cell *matHeaderCellDef>AKTIONEN</th>
             <td mat-cell *matCellDef="let lead">
+              <button mat-icon-button matTooltip="Details" (click)="openDetailDialog(lead)">
+                <mat-icon>visibility</mat-icon>
+              </button>
               <button mat-icon-button matTooltip="Bearbeiten" (click)="openLeadDialog(lead)">
                 <mat-icon>edit</mat-icon>
               </button>
@@ -163,7 +227,8 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+              [class.selected-row]="selection.isSelected(row)"></tr>
 
           <tr class="mat-row" *matNoDataRow>
             <td class="mat-cell no-data" [attr.colspan]="displayedColumns.length">
@@ -188,8 +253,8 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
       gap: 1rem;
     }
     .header h1 { margin: 0; font-size: 1.5rem; }
-    .header-actions { display: flex; align-items: center; gap: 0.5rem; }
-    .user-info { font-weight: 500; margin-right: 0.5rem; color: #666; }
+    .header-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .user-info { font-weight: 500; margin-right: 0.5rem; opacity: 0.7; }
 
     .stats-row {
       display: grid;
@@ -199,16 +264,24 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
     }
     .stat-card { text-align: center; }
     .stat-value { font-size: 2rem; font-weight: 700; }
-    .stat-label { font-size: 0.75rem; color: #888; letter-spacing: 0.05em; margin-top: 0.25rem; }
+    .stat-label { font-size: 0.75rem; opacity: 0.6; letter-spacing: 0.05em; margin-top: 0.25rem; }
     .stat-card.hoch .stat-value { color: #4caf50; }
     .stat-card.mittel .stat-value { color: #ff9800; }
     .stat-card.niedrig .stat-value { color: #9e9e9e; }
 
-    .search-field { width: 100%; margin-bottom: 1rem; }
+    .toolbar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+    .bulk-actions { display: flex; gap: 0.5rem; align-items: center; }
+    .selection-count { font-weight: 600; margin-right: 0.5rem; }
+    .search-field { flex: 1; min-width: 250px; }
 
     .table-container { overflow-x: auto; border-radius: 8px; }
     table { width: 100%; }
     th { font-weight: 700 !important; text-transform: uppercase; letter-spacing: 0.03em; }
+
+    .clickable { cursor: pointer; }
+    .clickable:hover { text-decoration: underline; }
+
+    .comment-icon { font-size: 16px; width: 16px; height: 16px; vertical-align: middle; margin-left: 4px; opacity: 0.6; }
 
     .score-badge {
       padding: 0.2rem 0.6rem;
@@ -231,17 +304,24 @@ import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-
     .potenzial-mittel { background: #fff9c4; color: #f57f17; }
     .potenzial-niedrig { background: #e0e0e0; color: #616161; }
 
-    .no-data { text-align: center; padding: 2rem; color: #999; }
+    .active-social { color: #4caf50; }
+    mat-icon:not(.active-social) { color: #bdbdbd; }
+
+    .selected-row { background: rgba(63, 81, 181, 0.08); }
+
+    .no-data { text-align: center; padding: 2rem; opacity: 0.5; }
   `]
 })
 export class DashboardComponent implements OnInit {
   displayedColumns = [
-    'nr', 'firmenname', 'branche', 'ort', 'ansprechpartner',
+    'select', 'nr', 'firmenname', 'branche', 'ort', 'ansprechpartner',
     'gesamt_score', 'potenzial', 'social_media', 'datum', 'aktionen',
   ];
 
   dataSource = new MatTableDataSource<Lead>([]);
+  selection = new SelectionModel<Lead>(true, []);
   stats = signal<LeadStats | null>(null);
+  searchValue = '';
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
@@ -251,6 +331,7 @@ export class DashboardComponent implements OnInit {
     private leadService: LeadService,
     private dialog: MatDialog,
     private snackBar: MatSnackBar,
+    public themeService: ThemeService,
   ) {}
 
   ngOnInit() {
@@ -266,6 +347,7 @@ export class DashboardComponent implements OnInit {
   loadLeads() {
     this.leadService.getLeads({ page: 1 }).subscribe(res => {
       this.dataSource.data = res.results;
+      this.selection.clear();
     });
   }
 
@@ -276,6 +358,7 @@ export class DashboardComponent implements OnInit {
   applyFilter(event: Event) {
     const value = (event.target as HTMLInputElement).value;
     this.dataSource.filter = value.trim().toLowerCase();
+    this.selection.clear();
   }
 
   getScoreClass(score: number): string {
@@ -284,20 +367,50 @@ export class DashboardComponent implements OnInit {
     return 'score-badge score-high';
   }
 
+  // --- Selection ---
+  isAllSelected(): boolean {
+    return this.selection.selected.length === this.dataSource.filteredData.length;
+  }
+
+  toggleAllRows() {
+    if (this.isAllSelected()) {
+      this.selection.clear();
+    } else {
+      this.selection.select(...this.dataSource.filteredData);
+    }
+  }
+
+  // --- Dialoge ---
   openLeadDialog(lead?: Lead) {
     const dialogRef = this.dialog.open(LeadFormDialogComponent, {
       width: '700px',
       data: lead || null,
     });
-
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.loadLeads();
-        this.loadStats();
-      }
+      if (result) { this.loadLeads(); this.loadStats(); }
     });
   }
 
+  openDetailDialog(lead: Lead) {
+    const dialogRef = this.dialog.open(LeadDetailDialogComponent, {
+      width: '800px',
+      data: lead,
+    });
+    dialogRef.afterClosed().subscribe(result => {
+      if (result === 'edited') { this.loadLeads(); this.loadStats(); }
+    });
+  }
+
+  openImportDialog() {
+    const dialogRef = this.dialog.open(CsvImportDialogComponent, {
+      width: '500px',
+    });
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) { this.loadLeads(); this.loadStats(); }
+    });
+  }
+
+  // --- Aktionen ---
   deleteLead(lead: Lead) {
     if (confirm(`Lead "${lead.firmenname}" wirklich löschen?`)) {
       this.leadService.deleteLead(lead.id!).subscribe(() => {
@@ -306,6 +419,26 @@ export class DashboardComponent implements OnInit {
         this.loadStats();
       });
     }
+  }
+
+  bulkDelete() {
+    const ids = this.selection.selected.map(l => l.id!);
+    if (confirm(`${ids.length} Leads wirklich löschen?`)) {
+      this.leadService.bulkDelete(ids).subscribe(res => {
+        this.snackBar.open(`${res.deleted} Leads gelöscht.`, 'OK', { duration: 3000 });
+        this.loadLeads();
+        this.loadStats();
+      });
+    }
+  }
+
+  bulkSetPotenzial(potenzial: string) {
+    const ids = this.selection.selected.map(l => l.id!);
+    this.leadService.bulkUpdate(ids, { potenzial }).subscribe(res => {
+      this.snackBar.open(`${res.updated} Leads aktualisiert.`, 'OK', { duration: 3000 });
+      this.loadLeads();
+      this.loadStats();
+    });
   }
 
   exportCsv() {

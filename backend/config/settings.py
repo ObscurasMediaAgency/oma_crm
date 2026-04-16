@@ -2,6 +2,8 @@ import os
 from pathlib import Path
 from typing import List, Dict
 
+import sentry_sdk
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'change-me-in-production')
@@ -24,6 +26,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_filters',
     'drf_spectacular',
+    'storages',
     # Local
     'apps.accounts',
     'apps.leads',
@@ -141,6 +144,80 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# --- S3 / MinIO (Datei-Uploads) ---
+USE_S3 = os.environ.get('USE_S3', 'False').lower() in ('true', '1', 'yes')
+
+if USE_S3:
+    # S3-kompatibel (AWS oder MinIO)
+    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', 'minioadmin')
+    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', 'minioadmin')
+    AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME', 'oma-crm-media')
+    AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL', 'http://minio:9000')
+    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'eu-central-1')
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = True
+    AWS_S3_SIGNATURE_VERSION = 's3v4'
+
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
+    MEDIA_URL = f'{AWS_S3_ENDPOINT_URL}/{AWS_STORAGE_BUCKET_NAME}/'
+else:
+    MEDIA_URL = '/media/'
+    MEDIA_ROOT = BASE_DIR / 'media'
+
+# --- Redis / Cache ---
+REDIS_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': REDIS_URL,
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+        },
+        'KEY_PREFIX': 'oma_crm',
+        'TIMEOUT': 300,  # 5 Minuten Default-TTL
+    }
+}
+
+# Session-Backend über Redis (schneller als DB)
+SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
+SESSION_CACHE_ALIAS = 'default'
+
+# --- Celery (Async Task Queue) ---
+CELERY_BROKER_URL = REDIS_URL
+CELERY_RESULT_BACKEND = REDIS_URL
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT = 300  # 5 Minuten Timeout
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+# Celery Beat (Scheduled Tasks)
+CELERY_BEAT_SCHEDULE = {
+    'wiedervorlagen-pruefen': {
+        'task': 'apps.leads.tasks.check_wiedervorlagen',
+        'schedule': 3600.0,  # Stündlich
+    },
+    'cache-stats-aufwaermen': {
+        'task': 'apps.leads.tasks.warm_stats_cache',
+        'schedule': 300.0,  # Alle 5 Minuten
+    },
+    'db-backup-taeglich': {
+        'task': 'apps.leads.tasks.run_db_backup',
+        'schedule': 86400.0,  # Täglich (24h)
+    },
+}
 
 # --- Logging ---
 LOG_DIR = BASE_DIR / 'logs'
@@ -261,3 +338,14 @@ LOGGING = {
         'level': 'WARNING',
     },
 }
+
+# --- Sentry (Error Tracking) ---
+SENTRY_DSN = os.environ.get('SENTRY_DSN', '')
+if SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        traces_sample_rate=0.1,
+        profiles_sample_rate=0.1,
+        send_default_pii=False,
+        environment='production' if not DEBUG else 'development',
+    )

@@ -33,6 +33,7 @@ media/
 local_settings.py
 backend/staticfiles/
 backend/logs/
+backend/backups/
 
 # ---- pytest / Coverage ----
 .pytest_cache/

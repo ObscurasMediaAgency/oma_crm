@@ -13,12 +13,14 @@ from rest_framework.response import Response
 
 from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
 from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
+from .models import LeadDatei
 from .serializers import (
     AktivitaetSerializer, AufgabeSerializer, BenachrichtigungSerializer,
     EmailVorlageSerializer, ImportExportLogSerializer,
     KommentarSerializer, LeadListSerializer, LeadSerializer, WiedervorlageSerializer,
     WebsiteAnalyseSerializer, EmailNachrichtSerializer,
     WebhookSerializer, WebhookLogSerializer, ApiKeySerializer,
+    LeadDateiSerializer,
 )
 
 logger = logging.getLogger('apps.leads')
@@ -77,9 +79,14 @@ class LeadViewSet(viewsets.ModelViewSet):
             return LeadListSerializer
         return LeadSerializer
 
+    def _invalidate_stats_cache(self):
+        from django.core.cache import cache
+        cache.delete_many(['lead_stats', 'team_stats'])
+
     def perform_create(self, serializer):
         lead = serializer.save(erfasst_von=self.request.user)
         logger.info('Lead erstellt: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
+        self._invalidate_stats_cache()
         Aktivitaet.objects.create(
             lead=lead, typ=Aktivitaet.Typ.ERSTELLT,
             beschreibung=f'Lead "{lead.firmenname}" erstellt.',
@@ -96,6 +103,7 @@ class LeadViewSet(viewsets.ModelViewSet):
         old_zugewiesen = serializer.instance.zugewiesen_an_id
         lead = serializer.save()
         logger.info('Lead aktualisiert: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
+        self._invalidate_stats_cache()
         from .services.webhooks import dispatch_webhook
         dispatch_webhook('lead.aktualisiert', {
             'lead_id': lead.pk, 'firmenname': lead.firmenname,
@@ -134,6 +142,7 @@ class LeadViewSet(viewsets.ModelViewSet):
             'lead_id': instance.pk, 'firmenname': instance.firmenname,
         })
         super().perform_destroy(instance)
+        self._invalidate_stats_cache()
 
     @action(detail=False, methods=['get'], url_path='export')
     def export_csv(self, request):
@@ -166,19 +175,24 @@ class LeadViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='stats')
     def stats(self, request):
-        """Statistiken für das Dashboard."""
-        qs = self.get_queryset()
-        total = qs.count()
-        potenzial_hoch = qs.filter(potenzial=Lead.Potenzial.HOCH).count()
-        potenzial_mittel = qs.filter(potenzial=Lead.Potenzial.MITTEL).count()
-        potenzial_niedrig = qs.filter(potenzial=Lead.Potenzial.NIEDRIG).count()
-
-        return Response({
-            'total': total,
-            'potenzial_hoch': potenzial_hoch,
-            'potenzial_mittel': potenzial_mittel,
-            'potenzial_niedrig': potenzial_niedrig,
-        })
+        """Statistiken für das Dashboard (cached 60s)."""
+        from django.core.cache import cache
+        cache_key = 'lead_stats'
+        data = cache.get(cache_key)
+        if data is None:
+            qs = self.get_queryset()
+            total = qs.count()
+            potenzial_hoch = qs.filter(potenzial=Lead.Potenzial.HOCH).count()
+            potenzial_mittel = qs.filter(potenzial=Lead.Potenzial.MITTEL).count()
+            potenzial_niedrig = qs.filter(potenzial=Lead.Potenzial.NIEDRIG).count()
+            data = {
+                'total': total,
+                'potenzial_hoch': potenzial_hoch,
+                'potenzial_mittel': potenzial_mittel,
+                'potenzial_niedrig': potenzial_niedrig,
+            }
+            cache.set(cache_key, data, 60)
+        return Response(data)
 
     @action(detail=False, methods=['post'], url_path='check-duplicates')
     def check_duplicates(self, request):
@@ -391,19 +405,25 @@ class LeadViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='team-stats')
     def team_stats(self, request):
-        """Team-Dashboard: Performance pro Mitarbeiter."""
-        from apps.accounts.models import User
-        users = User.objects.filter(is_active=True).annotate(
-            erfasste_leads=Count('leads'),
-            zugewiesene_leads_count=Count('zugewiesene_leads'),
-            gewonnene_leads=Count(
-                'leads', filter=Q(leads__pipeline_stage=Lead.PipelineStage.GEWONNEN)
-            ),
-        ).values(
-            'id', 'username', 'first_name', 'last_name', 'rolle',
-            'erfasste_leads', 'zugewiesene_leads_count', 'gewonnene_leads',
-        )
-        return Response(list(users))
+        """Team-Dashboard: Performance pro Mitarbeiter (cached 120s)."""
+        from django.core.cache import cache
+        cache_key = 'team_stats'
+        data = cache.get(cache_key)
+        if data is None:
+            from apps.accounts.models import User
+            users = User.objects.filter(is_active=True).annotate(
+                erfasste_leads=Count('leads'),
+                zugewiesene_leads_count=Count('zugewiesene_leads'),
+                gewonnene_leads=Count(
+                    'leads', filter=Q(leads__pipeline_stage=Lead.PipelineStage.GEWONNEN)
+                ),
+            ).values(
+                'id', 'username', 'first_name', 'last_name', 'rolle',
+                'erfasste_leads', 'zugewiesene_leads_count', 'gewonnene_leads',
+            )
+            data = list(users)
+            cache.set(cache_key, data, 120)
+        return Response(data)
 
     @action(detail=True, methods=['post'], url_path='render-email')
     def render_email(self, request, pk=None):
@@ -729,3 +749,58 @@ class ApiKeyViewSet(viewsets.ModelViewSet):
         api_key.key = secrets.token_hex(32)
         api_key.save(update_fields=['key'])
         return Response(ApiKeySerializer(api_key).data)
+
+
+class LeadDateiViewSet(viewsets.ModelViewSet):
+    """Datei-Upload und -Verwaltung pro Lead (Angebote, Verträge, etc.)."""
+    serializer_class = LeadDateiSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    ALLOWED_MIME_TYPES = {
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'image/jpeg', 'image/png', 'image/webp',
+        'text/plain', 'text/csv',
+    }
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+    def get_queryset(self):
+        qs = LeadDatei.objects.select_related('hochgeladen_von', 'lead').all()
+        lead_id = self.request.query_params.get('lead')
+        if lead_id:
+            qs = qs.filter(lead_id=lead_id)
+        kategorie = self.request.query_params.get('kategorie')
+        if kategorie:
+            qs = qs.filter(kategorie=kategorie.upper())
+        return qs
+
+    def perform_create(self, serializer):
+        datei = self.request.FILES.get('datei')
+        if not datei:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'datei': 'Datei ist erforderlich.'})
+
+        if datei.size > self.MAX_FILE_SIZE:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'datei': f'Datei zu groß (max. {self.MAX_FILE_SIZE // 1024 // 1024} MB).'})
+
+        content_type = datei.content_type or ''
+        if content_type not in self.ALLOWED_MIME_TYPES:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'datei': f'Dateityp "{content_type}" nicht erlaubt.'})
+
+        instance = serializer.save(
+            hochgeladen_von=self.request.user,
+            groesse=datei.size,
+            mime_type=content_type,
+        )
+        logger.info('Datei hochgeladen: lead=%s datei="%s" von=%s', instance.lead_id, instance.name, self.request.user)
+
+        Aktivitaet.objects.create(
+            lead=instance.lead, typ=Aktivitaet.Typ.AKTUALISIERT,
+            beschreibung=f'Datei hochgeladen: {instance.name} ({instance.get_kategorie_display()})',
+            benutzer=self.request.user,
+        )

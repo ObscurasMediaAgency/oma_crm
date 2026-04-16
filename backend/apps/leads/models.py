@@ -522,3 +522,49 @@ class ApiKey(models.Model):
 
     def __str__(self):
         return f'API-Key "{self.name}" ({self.benutzer})'
+
+
+def lead_datei_upload_path(instance, filename):
+    """Upload-Pfad: lead_dateien/<lead_id>/<filename>."""
+    return f'lead_dateien/{instance.lead_id}/{filename}'
+
+
+class LeadDatei(models.Model):
+    """Datei-Anhang (Angebote, Verträge, etc.) pro Lead."""
+
+    class Kategorie(models.TextChoices):
+        ANGEBOT = 'ANGEBOT', 'Angebot'
+        VERTRAG = 'VERTRAG', 'Vertrag'
+        RECHNUNG = 'RECHNUNG', 'Rechnung'
+        KORRESPONDENZ = 'KORRESPONDENZ', 'Korrespondenz'
+        SONSTIGES = 'SONSTIGES', 'Sonstiges'
+
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        related_name='dateien',
+    )
+    datei = models.FileField(upload_to=lead_datei_upload_path)
+    name = models.CharField(max_length=255)
+    kategorie = models.CharField(
+        max_length=20, choices=Kategorie.choices,
+        default=Kategorie.SONSTIGES,
+    )
+    groesse = models.PositiveIntegerField(
+        help_text='Dateigröße in Bytes',
+    )
+    mime_type = models.CharField(max_length=100, blank=True, default='')
+    hochgeladen_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='hochgeladene_dateien',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Lead-Datei'
+        verbose_name_plural = 'Lead-Dateien'
+
+    def __str__(self):
+        return f'{self.name} ({self.get_kategorie_display()})'

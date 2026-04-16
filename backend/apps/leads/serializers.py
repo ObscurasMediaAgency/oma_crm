@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
 from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
+from .models import LeadDatei
 
 
 class KommentarSerializer(serializers.ModelSerializer):
@@ -264,3 +265,30 @@ class ApiKeySerializer(serializers.ModelSerializer):
         model = ApiKey
         fields = ['id', 'name', 'key', 'benutzer', 'aktiv', 'letzter_zugriff', 'erstellt_am']
         read_only_fields = ['key', 'benutzer', 'letzter_zugriff', 'erstellt_am']
+
+
+class LeadDateiSerializer(serializers.ModelSerializer):
+    hochgeladen_von_name = serializers.SerializerMethodField()
+    datei_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LeadDatei
+        fields = [
+            'id', 'lead', 'datei', 'datei_url', 'name', 'kategorie',
+            'groesse', 'mime_type', 'hochgeladen_von', 'hochgeladen_von_name',
+            'erstellt_am',
+        ]
+        read_only_fields = ['hochgeladen_von', 'groesse', 'mime_type', 'erstellt_am']
+
+    def get_hochgeladen_von_name(self, obj):
+        if obj.hochgeladen_von:
+            return obj.hochgeladen_von.get_full_name() or obj.hochgeladen_von.username
+        return None
+
+    def get_datei_url(self, obj):
+        if obj.datei:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.datei.url)
+            return obj.datei.url
+        return None

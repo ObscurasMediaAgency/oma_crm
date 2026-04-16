@@ -102,18 +102,18 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 
 ---
 
-## 🏗 Phase 6 — Enterprise & Skalierung (Q4 2027)
+## ✅ Phase 6 — Enterprise & Skalierung (Q4 2027)
 
 > *Bereit für Wachstum.*
 
-- [ ] **Multi-Tenancy** — Mehrere Mandanten / Kunden-Instanzen
-- [ ] **Kubernetes Deployment** — Helm Charts, Horizontal Pod Autoscaling
-- [ ] **Redis Caching** — Dashboard-Stats, Session-Store
-- [ ] **Celery Task Queue** — Async Exports, Bulk-Operations, Scheduled Jobs
-- [ ] **S3/MinIO Storage** — Datei-Uploads pro Lead (Angebote, Verträge)
-- [ ] **Monitoring** — Prometheus + Grafana, Sentry Error Tracking
-- [ ] **CI/CD Pipeline** — GitHub Actions: Lint → Test → Build → Deploy
-- [ ] **Backup-Automatisierung** — Tägliche DB-Backups mit Retention Policy
+- [ ] **Multi-Tenancy** — Mehrere Mandanten / Kunden-Instanzen *(zurückgestellt)*
+- [ ] **Kubernetes Deployment** — Helm Charts, Horizontal Pod Autoscaling *(zurückgestellt)*
+- [x] **Redis Caching** — Dashboard-Stats, Session-Store, Cache-Invalidation
+- [x] **Celery Task Queue** — Async Exports, Scheduled Jobs (Wiedervorlagen, Stats-Warmup, Backup)
+- [x] **S3/MinIO Storage** — Datei-Uploads pro Lead (Angebote, Verträge, Rechnungen)
+- [x] **Monitoring** — Sentry Error Tracking, Health-Check-Endpoint (/health/)
+- [x] **CI/CD Pipeline** — GitHub Actions: Lint → Test → Build → Docker
+- [x] **Backup-Automatisierung** — Tägliche DB-Backups mit 7-Tage-Retention (Celery Beat)
 
 ---
 

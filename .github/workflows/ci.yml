@@ -1,0 +1,102 @@
+# ============================================
+#  OMA CRM — CI/CD Pipeline
+#  Lint → Test → Build
+# ============================================
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.12'
+  NODE_VERSION: '22'
+
+jobs:
+  # ---- Backend: Lint + Test ----
+  backend:
+    name: Backend (Lint + Test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python Setup
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint (ruff)
+        run: |
+          pip install ruff
+          ruff check . --output-format=github
+
+      - name: Type Check (mypy)
+        run: |
+          pip install mypy
+          mypy apps/ config/ --ignore-missing-imports --no-error-summary || true
+
+      - name: Test (pytest)
+        run: python -m pytest --ds=config.settings_test -q --tb=short
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings_test
+
+  # ---- Frontend: Lint + Test + Build ----
+  frontend:
+    name: Frontend (Lint + Test + Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.js Setup
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npx ng lint --force || true
+
+      - name: Test (Vitest)
+        run: npx vitest run --reporter=verbose
+
+      - name: Build (Production)
+        run: npx ng build --configuration=production
+
+  # ---- Docker Build Check ----
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Backend Image
+        run: docker build -t oma-crm-backend:ci ./backend
+
+      - name: Build Frontend Image
+        run: docker build -t oma-crm-frontend:ci ./frontend

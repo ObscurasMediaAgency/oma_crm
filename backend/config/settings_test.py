@@ -16,3 +16,14 @@ PASSWORD_HASHERS = [
 # Rate Limiting in Tests deaktivieren
 REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = []  # type: ignore[index]
 REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {}  # type: ignore[index]
+
+# Cache: LocMem statt Redis in Tests
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    }
+}
+
+# Celery: immer synchron in Tests
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = True

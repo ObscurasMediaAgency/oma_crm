@@ -249,3 +249,156 @@ class TestKommentarAPI:
             'text': 'Test',
         })
         assert 'Max' in resp.json()['autor_name']
+
+
+@pytest.mark.django_db
+class TestPhase3API:
+    """Tests für Phase 3: Pipeline, Aufgaben, E-Mail-Vorlagen, Aktivitäten, Wiedervorlagen, Zuweisung."""
+
+    def setup_method(self):
+        self.client = APIClient()
+        self.user = UserFactory()
+        self.client.force_authenticate(user=self.user)
+        self.lead = LeadFactory(erfasst_von=self.user)
+
+    # --- Pipeline-Stages ---
+    def test_lead_has_default_pipeline_stage(self):
+        resp = self.client.get(f'/api/v1/leads/{self.lead.id}/')
+        assert resp.json()['pipeline_stage'] == 'RECHERCHIERT'
+
+    def test_set_stage(self):
+        resp = self.client.post(f'/api/v1/leads/{self.lead.id}/set-stage/', {'stage': 'KONTAKTIERT'})
+        assert resp.status_code == 200
+        assert resp.json()['pipeline_stage'] == 'KONTAKTIERT'
+
+    def test_set_stage_invalid(self):
+        resp = self.client.post(f'/api/v1/leads/{self.lead.id}/set-stage/', {'stage': 'UNGUELTIG'})
+        assert resp.status_code == 400
+
+    def test_pipeline_summary(self):
+        resp = self.client.get('/api/v1/leads/pipeline-summary/')
+        assert resp.status_code == 200
+        assert 'RECHERCHIERT' in resp.json()
+        assert 'GEWONNEN' in resp.json()
+
+    # --- Lead-Zuweisung ---
+    def test_assign_lead(self):
+        other = UserFactory()
+        resp = self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {'user_id': other.id})
+        assert resp.status_code == 200
+        assert resp.json()['zugewiesen_an'] == other.id
+
+    def test_unassign_lead(self):
+        self.lead.zugewiesen_an = self.user
+        self.lead.save()
+        resp = self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {})
+        assert resp.status_code == 200
+        assert resp.json()['zugewiesen_an'] is None
+
+    def test_assign_invalid_user(self):
+        resp = self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {'user_id': 99999})
+        assert resp.status_code == 404
+
+    # --- Aufgaben ---
+    def test_create_aufgabe(self):
+        resp = self.client.post('/api/v1/aufgaben/', {
+            'lead': self.lead.id,
+            'titel': 'Rückruf planen',
+            'deadline': '2026-05-01',
+        })
+        assert resp.status_code == 201
+        assert resp.json()['titel'] == 'Rückruf planen'
+        assert resp.json()['status'] == 'OFFEN'
+
+    def test_list_aufgaben_by_lead(self):
+        self.client.post('/api/v1/aufgaben/', {'lead': self.lead.id, 'titel': 'A1'})
+        self.client.post('/api/v1/aufgaben/', {'lead': self.lead.id, 'titel': 'A2'})
+        resp = self.client.get(f'/api/v1/aufgaben/?lead={self.lead.id}')
+        assert resp.status_code == 200
+        assert resp.json()['count'] == 2
+
+    def test_update_aufgabe_status(self):
+        create = self.client.post('/api/v1/aufgaben/', {'lead': self.lead.id, 'titel': 'Test'})
+        aufgabe_id = create.json()['id']
+        resp = self.client.patch(f'/api/v1/aufgaben/{aufgabe_id}/', {'status': 'ERLEDIGT'})
+        assert resp.status_code == 200
+        assert resp.json()['status'] == 'ERLEDIGT'
+
+    # --- E-Mail-Vorlagen ---
+    def test_create_email_vorlage(self):
+        resp = self.client.post('/api/v1/email-vorlagen/', {
+            'name': 'Erst-Kontakt',
+            'betreff': 'Anfrage an {firmenname}',
+            'text': 'Sehr geehrte(r) {ansprechpartner},\n\nwir möchten Ihnen ein Angebot machen.',
+        })
+        assert resp.status_code == 201
+        assert resp.json()['name'] == 'Erst-Kontakt'
+
+    def test_render_email(self):
+        vorlage = self.client.post('/api/v1/email-vorlagen/', {
+            'name': 'Test-Vorlage',
+            'betreff': 'Angebot für {firmenname}',
+            'text': 'Hallo {ansprechpartner}, Branche: {branche}.',
+        })
+        v_id = vorlage.json()['id']
+        resp = self.client.post(f'/api/v1/leads/{self.lead.id}/render-email/', {'vorlage_id': v_id})
+        assert resp.status_code == 200
+        assert self.lead.firmenname in resp.json()['betreff']
+
+    def test_render_email_no_vorlage(self):
+        resp = self.client.post(f'/api/v1/leads/{self.lead.id}/render-email/', {})
+        assert resp.status_code == 400
+
+    # --- Aktivitäten-Log ---
+    def test_aktivitaeten_created_on_lead_create(self):
+        # A new lead should auto-create an ERSTELLT activity
+        lead = LeadFactory(erfasst_von=self.user)
+        # Creating via API triggers aktivitaet
+        new_lead = self.client.post('/api/v1/leads/', {
+            'firmenname': 'Audit Test GmbH', 'branche': 'IT', 'ort': 'Berlin',
+            'website_modern': 3, 'mobil_optimiert': 3, 'klar_verstaendlich': 3,
+        })
+        lead_id = new_lead.json()['id']
+        resp = self.client.get(f'/api/v1/leads/{lead_id}/aktivitaeten/')
+        assert resp.status_code == 200
+        assert len(resp.json()) >= 1
+        assert resp.json()[0]['typ'] == 'ERSTELLT'
+
+    def test_aktivitaeten_on_stage_change(self):
+        self.client.post(f'/api/v1/leads/{self.lead.id}/set-stage/', {'stage': 'TERMIN'})
+        resp = self.client.get(f'/api/v1/aktivitaeten/?lead={self.lead.id}')
+        types = [a['typ'] for a in resp.json()['results']]
+        assert 'STAGE_GEAENDERT' in types
+
+    def test_list_all_aktivitaeten(self):
+        resp = self.client.get('/api/v1/aktivitaeten/')
+        assert resp.status_code == 200
+
+    # --- Wiedervorlagen ---
+    def test_create_wiedervorlage(self):
+        resp = self.client.post('/api/v1/wiedervorlagen/', {
+            'lead': self.lead.id,
+            'datum': '2026-05-15',
+            'notiz': 'Nochmal anrufen',
+        })
+        assert resp.status_code == 201
+        assert resp.json()['erledigt'] is False
+
+    def test_list_wiedervorlagen_by_lead(self):
+        self.client.post('/api/v1/wiedervorlagen/', {'lead': self.lead.id, 'datum': '2026-05-15'})
+        resp = self.client.get(f'/api/v1/wiedervorlagen/?lead={self.lead.id}')
+        assert resp.status_code == 200
+        assert resp.json()['count'] == 1
+
+    def test_mark_wiedervorlage_erledigt(self):
+        create = self.client.post('/api/v1/wiedervorlagen/', {'lead': self.lead.id, 'datum': '2026-05-15'})
+        wv_id = create.json()['id']
+        resp = self.client.patch(f'/api/v1/wiedervorlagen/{wv_id}/', {'erledigt': True})
+        assert resp.status_code == 200
+        assert resp.json()['erledigt'] is True
+
+    def test_wiedervorlage_creates_aktivitaet(self):
+        self.client.post('/api/v1/wiedervorlagen/', {'lead': self.lead.id, 'datum': '2026-06-01', 'notiz': 'Follow-up'})
+        resp = self.client.get(f'/api/v1/aktivitaeten/?lead={self.lead.id}')
+        types = [a['typ'] for a in resp.json()['results']]
+        assert 'WIEDERVORLAGE' in types

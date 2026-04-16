@@ -105,4 +105,54 @@ describe('LeadService', () => {
     service.deleteKommentar(1).subscribe();
     expect(httpSpy.delete).toHaveBeenCalledWith('http://localhost:8000/api/v1/kommentare/1/');
   });
+
+  // --- Phase 3 Tests ---
+  it('setStage should POST stage', () => {
+    httpSpy.post.mockReturnValue(of({ id: 1, pipeline_stage: 'KONTAKTIERT' }));
+    service.setStage(1, 'KONTAKTIERT').subscribe();
+    expect(httpSpy.post).toHaveBeenCalledWith(
+      'http://localhost:8000/api/v1/leads/1/set-stage/',
+      { stage: 'KONTAKTIERT' }
+    );
+  });
+
+  it('assignLead should POST user_id', () => {
+    httpSpy.post.mockReturnValue(of({ id: 1, zugewiesen_an: 5 }));
+    service.assignLead(1, 5).subscribe();
+    expect(httpSpy.post).toHaveBeenCalledWith(
+      'http://localhost:8000/api/v1/leads/1/assign/',
+      { user_id: 5 }
+    );
+  });
+
+  it('assignLead without user should POST empty', () => {
+    httpSpy.post.mockReturnValue(of({ id: 1, zugewiesen_an: null }));
+    service.assignLead(1).subscribe();
+    expect(httpSpy.post).toHaveBeenCalledWith(
+      'http://localhost:8000/api/v1/leads/1/assign/', {}
+    );
+  });
+
+  it('getPipelineSummary should GET', () => {
+    httpSpy.get.mockReturnValue(of({ RECHERCHIERT: 5 }));
+    service.getPipelineSummary().subscribe(result => {
+      expect(result).toEqual({ RECHERCHIERT: 5 });
+    });
+    expect(httpSpy.get).toHaveBeenCalledWith('http://localhost:8000/api/v1/leads/pipeline-summary/');
+  });
+
+  it('getAktivitaeten should GET', () => {
+    httpSpy.get.mockReturnValue(of([]));
+    service.getAktivitaeten(1).subscribe();
+    expect(httpSpy.get).toHaveBeenCalledWith('http://localhost:8000/api/v1/leads/1/aktivitaeten/');
+  });
+
+  it('renderEmail should POST vorlage_id', () => {
+    httpSpy.post.mockReturnValue(of({ betreff: 'Test', text: 'Hallo' }));
+    service.renderEmail(1, 3).subscribe();
+    expect(httpSpy.post).toHaveBeenCalledWith(
+      'http://localhost:8000/api/v1/leads/1/render-email/',
+      { vorlage_id: 3 }
+    );
+  });
 });

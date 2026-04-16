@@ -11,6 +11,14 @@ class Lead(models.Model):
         MITTEL = 'MITTEL', 'Mittel'
         NIEDRIG = 'NIEDRIG', 'Niedrig'
 
+    class PipelineStage(models.TextChoices):
+        RECHERCHIERT = 'RECHERCHIERT', 'Recherchiert'
+        KONTAKTIERT = 'KONTAKTIERT', 'Kontaktiert'
+        TERMIN = 'TERMIN', 'Termin'
+        ANGEBOT = 'ANGEBOT', 'Angebot'
+        GEWONNEN = 'GEWONNEN', 'Gewonnen'
+        VERLOREN = 'VERLOREN', 'Verloren'
+
     # --- Stammdaten ---
     firmenname = models.CharField(
         max_length=255, verbose_name='FIRMENNAME',
@@ -68,6 +76,19 @@ class Lead(models.Model):
         null=True, blank=True,
         related_name='leads',
         verbose_name='ERFASST VON',
+    )
+    zugewiesen_an = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='zugewiesene_leads',
+        verbose_name='ZUGEWIESEN AN',
+    )
+    pipeline_stage = models.CharField(
+        max_length=20,
+        choices=PipelineStage.choices,
+        default=PipelineStage.RECHERCHIERT,
+        verbose_name='PIPELINE-STAGE',
     )
     erstellt_am = models.DateTimeField(auto_now_add=True)
     aktualisiert_am = models.DateTimeField(auto_now=True)
@@ -158,6 +179,150 @@ class Kommentar(models.Model):
         ordering = ['-erstellt_am']
         verbose_name = 'Kommentar'
         verbose_name_plural = 'Kommentare'
+
+
+class Aufgabe(models.Model):
+    """Todo / Aufgabe pro Lead mit Deadline und Zuweisung."""
+
+    class Status(models.TextChoices):
+        OFFEN = 'OFFEN', 'Offen'
+        IN_ARBEIT = 'IN_ARBEIT', 'In Arbeit'
+        ERLEDIGT = 'ERLEDIGT', 'Erledigt'
+
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        related_name='aufgaben',
+    )
+    titel = models.CharField(max_length=255)
+    beschreibung = models.TextField(blank=True, default='')
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OFFEN,
+    )
+    deadline = models.DateField(null=True, blank=True)
+    zugewiesen_an = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='aufgaben',
+    )
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='erstellte_aufgaben',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+    aktualisiert_am = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['deadline', '-erstellt_am']
+        verbose_name = 'Aufgabe'
+        verbose_name_plural = 'Aufgaben'
+
+    def __str__(self):
+        return f'{self.titel} ({self.get_status_display()})'
+
+
+class EmailVorlage(models.Model):
+    """E-Mail-Template mit Platzhaltern für Erst-Kontakt."""
+    name = models.CharField(max_length=255, unique=True)
+    betreff = models.CharField(max_length=255)
+    text = models.TextField(
+        help_text='Platzhalter: {firmenname}, {ansprechpartner}, {branche}, {ort}',
+    )
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='email_vorlagen',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+    aktualisiert_am = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'E-Mail-Vorlage'
+        verbose_name_plural = 'E-Mail-Vorlagen'
+
+    def __str__(self):
+        return self.name
+
+    def render(self, lead: Lead) -> dict:
+        """Ersetzt Platzhalter mit Lead-Daten."""
+        context = {
+            'firmenname': lead.firmenname,
+            'ansprechpartner': lead.ansprechpartner or lead.firmenname,
+            'branche': lead.branche,
+            'ort': lead.ort,
+        }
+        return {
+            'betreff': self.betreff.format(**context),
+            'text': self.text.format(**context),
+        }
+
+
+class Aktivitaet(models.Model):
+    """Audit-Trail: Wer hat was wann an einem Lead getan."""
+
+    class Typ(models.TextChoices):
+        ERSTELLT = 'ERSTELLT', 'Lead erstellt'
+        AKTUALISIERT = 'AKTUALISIERT', 'Lead aktualisiert'
+        STAGE_GEAENDERT = 'STAGE_GEAENDERT', 'Pipeline-Stage geändert'
+        KOMMENTAR = 'KOMMENTAR', 'Kommentar hinzugefügt'
+        AUFGABE = 'AUFGABE', 'Aufgabe erstellt'
+        ZUGEWIESEN = 'ZUGEWIESEN', 'Lead zugewiesen'
+        KONTAKTIERT = 'KONTAKTIERT', 'Kontakt hergestellt'
+        WIEDERVORLAGE = 'WIEDERVORLAGE', 'Wiedervorlage erstellt'
+
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        related_name='aktivitaeten',
+    )
+    typ = models.CharField(max_length=20, choices=Typ.choices)
+    beschreibung = models.TextField()
+    benutzer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='aktivitaeten',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Aktivität'
+        verbose_name_plural = 'Aktivitäten'
+
+    def __str__(self):
+        return f'{self.get_typ_display()} – {self.lead.firmenname}'
+
+
+class Wiedervorlage(models.Model):
+    """Erinnerung für Follow-up zu einem Lead."""
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        related_name='wiedervorlagen',
+    )
+    datum = models.DateField()
+    notiz = models.TextField(blank=True, default='')
+    erledigt = models.BooleanField(default=False)
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='wiedervorlagen',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['datum']
+        verbose_name = 'Wiedervorlage'
+        verbose_name_plural = 'Wiedervorlagen'
+
+    def __str__(self):
+        return f'Wiedervorlage {self.datum} – {self.lead.firmenname}'
 
     def __str__(self):
         return f'Kommentar von {self.autor} zu {self.lead} ({self.erstellt_am:%d.%m.%Y})'

@@ -9,6 +9,18 @@ export const routes: Routes = [
       import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent),
   },
   {
+    path: 'pipeline',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/pipeline-board/pipeline-board.component').then(m => m.PipelineBoardComponent),
+  },
+  {
+    path: 'email-vorlagen',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/email-vorlagen/email-vorlagen.component').then(m => m.EmailVorlagenComponent),
+  },
+  {
     path: 'login',
     loadComponent: () =>
       import('./pages/login/login.component').then(m => m.LoginComponent),

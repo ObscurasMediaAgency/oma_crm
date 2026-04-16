@@ -3,7 +3,7 @@ import re
 from django.core.validators import validate_email
 from rest_framework import serializers
 
-from .models import Kommentar, Lead
+from .models import Aktivitaet, Aufgabe, EmailVorlage, Kommentar, Lead, Wiedervorlage
 
 
 class KommentarSerializer(serializers.ModelSerializer):
@@ -29,6 +29,13 @@ class LeadSerializer(serializers.ModelSerializer):
     kommentar_count = serializers.IntegerField(
         source='kommentare.count', read_only=True,
     )
+    zugewiesen_an_name = serializers.SerializerMethodField()
+
+    def get_zugewiesen_an_name(self, obj):
+        if obj.zugewiesen_an:
+            name = obj.zugewiesen_an.get_full_name()
+            return name if name else obj.zugewiesen_an.username
+        return None
 
     class Meta:
         model = Lead
@@ -53,6 +60,9 @@ class LeadSerializer(serializers.ModelSerializer):
             'aktualisiert_am',
             'kommentare',
             'kommentar_count',
+            'pipeline_stage',
+            'zugewiesen_an',
+            'zugewiesen_an_name',
         ]
         read_only_fields = ['gesamt_score', 'datum', 'erstellt_am', 'aktualisiert_am']
 
@@ -105,4 +115,75 @@ class LeadListSerializer(serializers.ModelSerializer):
             'datum',
             'erfasst_von_name',
             'kommentar_count',
+            'pipeline_stage',
+            'zugewiesen_an',
+            'zugewiesen_an_name',
         ]
+
+    zugewiesen_an_name = serializers.SerializerMethodField()
+
+    def get_zugewiesen_an_name(self, obj):
+        if obj.zugewiesen_an:
+            name = obj.zugewiesen_an.get_full_name()
+            return name if name else obj.zugewiesen_an.username
+        return None
+
+
+class AufgabeSerializer(serializers.ModelSerializer):
+    zugewiesen_an_name = serializers.SerializerMethodField()
+    erstellt_von_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Aufgabe
+        fields = [
+            'id', 'lead', 'titel', 'beschreibung', 'status',
+            'deadline', 'zugewiesen_an', 'zugewiesen_an_name',
+            'erstellt_von', 'erstellt_von_name',
+            'erstellt_am', 'aktualisiert_am',
+        ]
+        read_only_fields = ['erstellt_von', 'erstellt_am', 'aktualisiert_am']
+
+    def get_zugewiesen_an_name(self, obj):
+        if obj.zugewiesen_an:
+            return obj.zugewiesen_an.get_full_name() or obj.zugewiesen_an.username
+        return None
+
+    def get_erstellt_von_name(self, obj):
+        if obj.erstellt_von:
+            return obj.erstellt_von.get_full_name() or obj.erstellt_von.username
+        return None
+
+
+class EmailVorlageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EmailVorlage
+        fields = ['id', 'name', 'betreff', 'text', 'erstellt_von', 'erstellt_am', 'aktualisiert_am']
+        read_only_fields = ['erstellt_von', 'erstellt_am', 'aktualisiert_am']
+
+
+class AktivitaetSerializer(serializers.ModelSerializer):
+    benutzer_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Aktivitaet
+        fields = ['id', 'lead', 'typ', 'beschreibung', 'benutzer', 'benutzer_name', 'erstellt_am']
+        read_only_fields = ['benutzer', 'erstellt_am']
+
+    def get_benutzer_name(self, obj):
+        if obj.benutzer:
+            return obj.benutzer.get_full_name() or obj.benutzer.username
+        return None
+
+
+class WiedervorlageSerializer(serializers.ModelSerializer):
+    erstellt_von_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Wiedervorlage
+        fields = ['id', 'lead', 'datum', 'notiz', 'erledigt', 'erstellt_von', 'erstellt_von_name', 'erstellt_am']
+        read_only_fields = ['erstellt_von', 'erstellt_am']
+
+    def get_erstellt_von_name(self, obj):
+        if obj.erstellt_von:
+            return obj.erstellt_von.get_full_name() or obj.erstellt_von.username
+        return None

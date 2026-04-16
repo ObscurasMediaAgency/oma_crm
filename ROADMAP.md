@@ -57,17 +57,17 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 
 ---
 
-## 🔄 Phase 3 — Workflow & Akquise-Pipeline (Q1 2027)
+## ✅ Phase 3 — Workflow & Akquise-Pipeline (abgeschlossen)
 
 > *Vom Lead zum Kunden.*
 
-- [ ] **Pipeline-Stages** — `Recherchiert → Kontaktiert → Termin → Angebot → Gewonnen / Verloren`
-- [ ] **Drag & Drop Board** — Kanban-Ansicht für die Pipeline
-- [ ] **Aufgaben-System** — Todos pro Lead mit Deadlines und Zuweisungen
-- [ ] **E-Mail-Vorlagen** — Erst-Kontakt-Templates mit Platzhaltern
-- [ ] **Aktivitäten-Log** — Wer hat was wann getan (Audit Trail)
-- [ ] **Wiedervorlage-System** — Automatische Erinnerungen für Follow-ups
-- [ ] **Lead-Zuweisung** — Leads bestimmten Mitarbeitern zuweisen
+- [x] **Pipeline-Stages** — `Recherchiert → Kontaktiert → Termin → Angebot → Gewonnen / Verloren`
+- [x] **Drag & Drop Board** — Kanban-Ansicht für die Pipeline (`/pipeline`)
+- [x] **Aufgaben-System** — Todos pro Lead mit Deadlines und Zuweisungen
+- [x] **E-Mail-Vorlagen** — Erst-Kontakt-Templates mit Platzhaltern (`/email-vorlagen`)
+- [x] **Aktivitäten-Log** — Wer hat was wann getan (Audit Trail)
+- [x] **Wiedervorlage-System** — Erinnerungen für Follow-ups pro Lead
+- [x] **Lead-Zuweisung** — Leads bestimmten Mitarbeitern zuweisen
 
 ---
 

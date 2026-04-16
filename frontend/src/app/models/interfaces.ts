@@ -1,3 +1,14 @@
+export type PipelineStage = 'RECHERCHIERT' | 'KONTAKTIERT' | 'TERMIN' | 'ANGEBOT' | 'GEWONNEN' | 'VERLOREN';
+
+export const PIPELINE_STAGES: { value: PipelineStage; label: string; icon: string; color: string }[] = [
+  { value: 'RECHERCHIERT', label: 'Recherchiert', icon: 'search', color: '#78909c' },
+  { value: 'KONTAKTIERT', label: 'Kontaktiert', icon: 'phone', color: '#42a5f5' },
+  { value: 'TERMIN', label: 'Termin', icon: 'event', color: '#ab47bc' },
+  { value: 'ANGEBOT', label: 'Angebot', icon: 'description', color: '#ff9800' },
+  { value: 'GEWONNEN', label: 'Gewonnen', icon: 'emoji_events', color: '#66bb6a' },
+  { value: 'VERLOREN', label: 'Verloren', icon: 'block', color: '#ef5350' },
+];
+
 export interface Lead {
   id?: number;
   firmenname: string;
@@ -19,6 +30,9 @@ export interface Lead {
   aktualisiert_am?: string;
   kommentare?: Kommentar[];
   kommentar_count?: number;
+  pipeline_stage?: PipelineStage;
+  zugewiesen_an?: number | null;
+  zugewiesen_an_name?: string | null;
 }
 
 export interface Kommentar {
@@ -74,4 +88,61 @@ export interface PaginatedResponse<T> {
   next: string | null;
   previous: string | null;
   results: T[];
+}
+
+export type AufgabeStatus = 'OFFEN' | 'IN_ARBEIT' | 'ERLEDIGT';
+
+export interface Aufgabe {
+  id: number;
+  lead: number;
+  titel: string;
+  beschreibung: string;
+  status: AufgabeStatus;
+  deadline: string | null;
+  zugewiesen_an: number | null;
+  zugewiesen_an_name: string | null;
+  erstellt_von: number;
+  erstellt_von_name: string;
+  erstellt_am: string;
+  aktualisiert_am: string;
+}
+
+export interface EmailVorlage {
+  id: number;
+  name: string;
+  betreff: string;
+  text: string;
+  erstellt_von: number;
+  erstellt_am: string;
+  aktualisiert_am: string;
+}
+
+export interface RenderedEmail {
+  betreff: string;
+  text: string;
+}
+
+export interface Aktivitaet {
+  id: number;
+  lead: number;
+  typ: string;
+  beschreibung: string;
+  benutzer: number | null;
+  benutzer_name: string | null;
+  erstellt_am: string;
+}
+
+export interface Wiedervorlage {
+  id: number;
+  lead: number;
+  datum: string;
+  notiz: string;
+  erledigt: boolean;
+  erstellt_von: number;
+  erstellt_von_name: string;
+  erstellt_am: string;
+}
+
+export interface PipelineSummary {
+  [stage: string]: number;
 }

@@ -10,8 +10,11 @@ from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Kommentar, Lead
-from .serializers import KommentarSerializer, LeadListSerializer, LeadSerializer
+from .models import Aktivitaet, Aufgabe, EmailVorlage, Kommentar, Lead, Wiedervorlage
+from .serializers import (
+    AktivitaetSerializer, AufgabeSerializer, EmailVorlageSerializer,
+    KommentarSerializer, LeadListSerializer, LeadSerializer, WiedervorlageSerializer,
+)
 
 logger = logging.getLogger('apps.leads')
 
@@ -43,10 +46,29 @@ class LeadViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         lead = serializer.save(erfasst_von=self.request.user)
         logger.info('Lead erstellt: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
+        Aktivitaet.objects.create(
+            lead=lead, typ=Aktivitaet.Typ.ERSTELLT,
+            beschreibung=f'Lead "{lead.firmenname}" erstellt.',
+            benutzer=self.request.user,
+        )
 
     def perform_update(self, serializer):
+        old_stage = serializer.instance.pipeline_stage
+        old_zugewiesen = serializer.instance.zugewiesen_an_id
         lead = serializer.save()
         logger.info('Lead aktualisiert: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
+        if lead.pipeline_stage != old_stage:
+            Aktivitaet.objects.create(
+                lead=lead, typ=Aktivitaet.Typ.STAGE_GEAENDERT,
+                beschreibung=f'Pipeline-Stage geändert: {old_stage} → {lead.pipeline_stage}',
+                benutzer=self.request.user,
+            )
+        if lead.zugewiesen_an_id != old_zugewiesen:
+            Aktivitaet.objects.create(
+                lead=lead, typ=Aktivitaet.Typ.ZUGEWIESEN,
+                beschreibung=f'Lead zugewiesen an {lead.zugewiesen_an or "niemand"}.',
+                benutzer=self.request.user,
+            )
 
     def perform_destroy(self, instance):
         logger.info('Lead gelöscht: id=%s firma="%s" von=%s', instance.pk, instance.firmenname, self.request.user)
@@ -215,6 +237,97 @@ class LeadViewSet(viewsets.ModelViewSet):
             'total_errors': len(errors),
         }, status=status.HTTP_201_CREATED if created > 0 else status.HTTP_400_BAD_REQUEST)
 
+    @action(detail=True, methods=['post'], url_path='set-stage')
+    def set_stage(self, request, pk=None):
+        """Pipeline-Stage eines Leads ändern."""
+        lead = self.get_object()
+        new_stage = request.data.get('stage', '').upper()
+        valid_stages = [s.value for s in Lead.PipelineStage]
+        if new_stage not in valid_stages:
+            return Response(
+                {'error': f'Ungültige Stage. Erlaubt: {", ".join(valid_stages)}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        old_stage = lead.pipeline_stage
+        lead.pipeline_stage = new_stage
+        lead.save(update_fields=['pipeline_stage', 'aktualisiert_am'])
+
+        Aktivitaet.objects.create(
+            lead=lead, typ=Aktivitaet.Typ.STAGE_GEAENDERT,
+            beschreibung=f'Pipeline-Stage geändert: {old_stage} → {new_stage}',
+            benutzer=request.user,
+        )
+        logger.info('Stage geändert: lead=%s %s→%s von=%s', lead.pk, old_stage, new_stage, request.user)
+        return Response(LeadSerializer(lead).data)
+
+    @action(detail=True, methods=['post'], url_path='assign')
+    def assign(self, request, pk=None):
+        """Lead einem Benutzer zuweisen."""
+        from apps.accounts.models import User
+        lead = self.get_object()
+        user_id = request.data.get('user_id')
+        if user_id:
+            try:
+                user = User.objects.get(pk=user_id)
+            except User.DoesNotExist:
+                return Response({'error': 'Benutzer nicht gefunden.'}, status=status.HTTP_404_NOT_FOUND)
+            lead.zugewiesen_an = user
+            lead.save(update_fields=['zugewiesen_an', 'aktualisiert_am'])
+            Aktivitaet.objects.create(
+                lead=lead, typ=Aktivitaet.Typ.ZUGEWIESEN,
+                beschreibung=f'Lead zugewiesen an {user}.',
+                benutzer=request.user,
+            )
+            logger.info('Lead zugewiesen: lead=%s an=%s von=%s', lead.pk, user, request.user)
+        else:
+            lead.zugewiesen_an = None
+            lead.save(update_fields=['zugewiesen_an', 'aktualisiert_am'])
+            Aktivitaet.objects.create(
+                lead=lead, typ=Aktivitaet.Typ.ZUGEWIESEN,
+                beschreibung='Lead-Zuweisung entfernt.',
+                benutzer=request.user,
+            )
+        return Response(LeadSerializer(lead).data)
+
+    @action(detail=True, methods=['get'], url_path='aktivitaeten')
+    def lead_aktivitaeten(self, request, pk=None):
+        """Aktivitäten-Log für einen einzelnen Lead."""
+        lead = self.get_object()
+        aktivitaeten = lead.aktivitaeten.select_related('benutzer').all()[:50]
+        return Response(AktivitaetSerializer(aktivitaeten, many=True).data)
+
+    @action(detail=False, methods=['get'], url_path='pipeline-summary')
+    def pipeline_summary(self, request):
+        """Zusammenfassung: Wie viele Leads pro Pipeline-Stage."""
+        from django.db.models import Count
+        stages = Lead.objects.values('pipeline_stage').annotate(count=Count('id'))
+        result = {s.value: 0 for s in Lead.PipelineStage}
+        for entry in stages:
+            result[entry['pipeline_stage']] = entry['count']
+        return Response(result)
+
+    @action(detail=True, methods=['post'], url_path='render-email')
+    def render_email(self, request, pk=None):
+        """Rendert eine E-Mail-Vorlage mit den Daten dieses Leads."""
+        lead = self.get_object()
+        vorlage_id = request.data.get('vorlage_id')
+        if not vorlage_id:
+            return Response({'error': 'vorlage_id erforderlich.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            vorlage = EmailVorlage.objects.get(pk=vorlage_id)
+        except EmailVorlage.DoesNotExist:
+            return Response({'error': 'Vorlage nicht gefunden.'}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            rendered = vorlage.render(lead)
+        except KeyError as e:
+            return Response({'error': f'Platzhalter-Fehler: {e}'}, status=status.HTTP_400_BAD_REQUEST)
+        Aktivitaet.objects.create(
+            lead=lead, typ=Aktivitaet.Typ.KONTAKTIERT,
+            beschreibung=f'E-Mail-Vorlage "{vorlage.name}" gerendert.',
+            benutzer=request.user,
+        )
+        return Response(rendered)
+
 
 class KommentarViewSet(viewsets.ModelViewSet):
     """CRUD für Kommentare. Filterbar nach Lead-ID."""
@@ -231,3 +344,80 @@ class KommentarViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         kommentar = serializer.save(autor=self.request.user)
         logger.info('Kommentar erstellt: lead=%s von=%s', kommentar.lead_id, self.request.user)
+        Aktivitaet.objects.create(
+            lead=kommentar.lead, typ=Aktivitaet.Typ.KOMMENTAR,
+            beschreibung=f'Kommentar hinzugefügt: "{kommentar.text[:80]}"',
+            benutzer=self.request.user,
+        )
+
+
+class AufgabeViewSet(viewsets.ModelViewSet):
+    """CRUD für Aufgaben pro Lead."""
+    serializer_class = AufgabeSerializer
+
+    def get_queryset(self):
+        qs = Aufgabe.objects.select_related('zugewiesen_an', 'erstellt_von').all()
+        lead_id = self.request.query_params.get('lead')
+        if lead_id:
+            qs = qs.filter(lead_id=lead_id)
+        zugewiesen = self.request.query_params.get('zugewiesen_an')
+        if zugewiesen:
+            qs = qs.filter(zugewiesen_an_id=zugewiesen)
+        status_filter = self.request.query_params.get('status')
+        if status_filter:
+            qs = qs.filter(status=status_filter.upper())
+        return qs
+
+    def perform_create(self, serializer):
+        aufgabe = serializer.save(erstellt_von=self.request.user)
+        logger.info('Aufgabe erstellt: id=%s lead=%s von=%s', aufgabe.pk, aufgabe.lead_id, self.request.user)
+        Aktivitaet.objects.create(
+            lead=aufgabe.lead, typ=Aktivitaet.Typ.AUFGABE,
+            beschreibung=f'Aufgabe erstellt: "{aufgabe.titel}"',
+            benutzer=self.request.user,
+        )
+
+
+class EmailVorlageViewSet(viewsets.ModelViewSet):
+    """CRUD für E-Mail-Vorlagen."""
+    serializer_class = EmailVorlageSerializer
+    queryset = EmailVorlage.objects.all()
+
+    def perform_create(self, serializer):
+        serializer.save(erstellt_von=self.request.user)
+
+
+class AktivitaetViewSet(viewsets.ReadOnlyModelViewSet):
+    """Nur lesen: Aktivitäten-Log."""
+    serializer_class = AktivitaetSerializer
+
+    def get_queryset(self):
+        qs = Aktivitaet.objects.select_related('benutzer', 'lead').all()
+        lead_id = self.request.query_params.get('lead')
+        if lead_id:
+            qs = qs.filter(lead_id=lead_id)
+        return qs
+
+
+class WiedervorlageViewSet(viewsets.ModelViewSet):
+    """CRUD für Wiedervorlagen / Follow-up-Erinnerungen."""
+    serializer_class = WiedervorlageSerializer
+
+    def get_queryset(self):
+        qs = Wiedervorlage.objects.select_related('erstellt_von', 'lead').all()
+        lead_id = self.request.query_params.get('lead')
+        if lead_id:
+            qs = qs.filter(lead_id=lead_id)
+        erledigt = self.request.query_params.get('erledigt')
+        if erledigt is not None:
+            qs = qs.filter(erledigt=erledigt.lower() in ('true', '1'))
+        return qs
+
+    def perform_create(self, serializer):
+        wv = serializer.save(erstellt_von=self.request.user)
+        logger.info('Wiedervorlage erstellt: id=%s lead=%s datum=%s von=%s', wv.pk, wv.lead_id, wv.datum, self.request.user)
+        Aktivitaet.objects.create(
+            lead=wv.lead, typ=Aktivitaet.Typ.WIEDERVORLAGE,
+            beschreibung=f'Wiedervorlage am {wv.datum} erstellt.',
+            benutzer=self.request.user,
+        )

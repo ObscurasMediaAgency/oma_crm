@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { BulkResult, DuplicateResult, ImportResult, Kommentar, Lead, LeadStats, PaginatedResponse } from '../models/interfaces';
+import { BulkResult, DuplicateResult, ImportResult, Kommentar, Lead, LeadStats, PaginatedResponse, PipelineSummary, Aktivitaet, RenderedEmail } from '../models/interfaces';
 import { LoggingService } from './logging.service';
 
 @Injectable({ providedIn: 'root' })
@@ -102,5 +102,32 @@ export class LeadService {
 
   deleteKommentar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.kommentarUrl}/${id}/`);
+  }
+
+  // --- Phase 3: Pipeline & Workflow ---
+
+  setStage(leadId: number, stage: string): Observable<Lead> {
+    return this.http.post<Lead>(`${this.apiUrl}/${leadId}/set-stage/`, { stage }).pipe(
+      tap(l => this.logger.info(`Lead ${leadId} → Stage ${stage}`))
+    );
+  }
+
+  assignLead(leadId: number, userId?: number): Observable<Lead> {
+    const body = userId ? { user_id: userId } : {};
+    return this.http.post<Lead>(`${this.apiUrl}/${leadId}/assign/`, body).pipe(
+      tap(l => this.logger.info(`Lead ${leadId} zugewiesen an User ${userId ?? 'niemand'}`))
+    );
+  }
+
+  getPipelineSummary(): Observable<PipelineSummary> {
+    return this.http.get<PipelineSummary>(`${this.apiUrl}/pipeline-summary/`);
+  }
+
+  getAktivitaeten(leadId: number): Observable<Aktivitaet[]> {
+    return this.http.get<Aktivitaet[]>(`${this.apiUrl}/${leadId}/aktivitaeten/`);
+  }
+
+  renderEmail(leadId: number, vorlageId: number): Observable<RenderedEmail> {
+    return this.http.post<RenderedEmail>(`${this.apiUrl}/${leadId}/render-email/`, { vorlage_id: vorlageId });
   }
 }

@@ -9,8 +9,14 @@ import { MatInputModule } from '@angular/material/input';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Kommentar, Lead } from '../../models/interfaces';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatSelectModule } from '@angular/material/select';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { Aktivitaet, Aufgabe, Kommentar, Lead, PIPELINE_STAGES, PipelineStage, Wiedervorlage, EmailVorlage, RenderedEmail } from '../../models/interfaces';
 import { LeadService } from '../../services/lead.service';
+import { AufgabeService } from '../../services/aufgabe.service';
+import { WiedervorlageService } from '../../services/wiedervorlage.service';
+import { EmailVorlageService } from '../../services/email-vorlage.service';
 
 @Component({
   selector: 'app-lead-detail-dialog',
@@ -19,7 +25,8 @@ import { LeadService } from '../../services/lead.service';
     CommonModule, FormsModule,
     MatDialogModule, MatButtonModule, MatIconModule,
     MatFormFieldModule, MatInputModule, MatChipsModule,
-    MatDividerModule, MatSnackBarModule,
+    MatDividerModule, MatSnackBarModule, MatTabsModule,
+    MatSelectModule, MatCheckboxModule,
   ],
   template: `
     <h2 mat-dialog-title>
@@ -30,6 +37,19 @@ import { LeadService } from '../../services/lead.service';
     </h2>
 
     <mat-dialog-content>
+      <!-- Pipeline Stage -->
+      <div class="stage-bar">
+        @for (stage of pipelineStages; track stage.value) {
+          <button class="stage-btn"
+                  [class.active]="lead.pipeline_stage === stage.value"
+                  [style.border-color]="lead.pipeline_stage === stage.value ? stage.color : 'transparent'"
+                  (click)="setStage(stage.value)">
+            <mat-icon [style.color]="stage.color">{{ stage.icon }}</mat-icon>
+            <span>{{ stage.label }}</span>
+          </button>
+        }
+      </div>
+
       <!-- Lead-Details -->
       <div class="detail-grid">
         <div class="detail-item">
@@ -57,26 +77,8 @@ import { LeadService } from '../../services/lead.service';
           <span class="score-badge" [class]="getScoreClass(lead.gesamt_score || 0)">{{ lead.gesamt_score }}</span>
         </div>
         <div class="detail-item">
-          <span class="label">Website Modern</span>
-          <span>{{ lead.website_modern }}/5</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">Mobil Optimiert</span>
-          <span>{{ lead.mobil_optimiert }}/5</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">Klar Verständlich</span>
-          <span>{{ lead.klar_verstaendlich }}/5</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">Social Media</span>
-          <mat-icon [class.active-social]="lead.social_media">
-            {{ lead.social_media ? 'check_circle' : 'cancel' }}
-          </mat-icon>
-        </div>
-        <div class="detail-item">
-          <span class="label">Erfasst am</span>
-          <span>{{ lead.datum }}</span>
+          <span class="label">Zugewiesen an</span>
+          <span>{{ lead.zugewiesen_an_name || '— Nicht zugewiesen —' }}</span>
         </div>
         <div class="detail-item">
           <span class="label">Erfasst von</span>
@@ -86,41 +88,179 @@ import { LeadService } from '../../services/lead.service';
 
       <mat-divider class="divider"></mat-divider>
 
-      <!-- Kommentare -->
-      <h3>
-        <mat-icon>comment</mat-icon>
-        Kommentare ({{ kommentare.length }})
-      </h3>
-
-      <div class="kommentar-input">
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>Neuer Kommentar...</mat-label>
-          <textarea matInput [(ngModel)]="neuerKommentar" rows="2"></textarea>
-        </mat-form-field>
-        <button mat-raised-button color="primary" (click)="addKommentar()"
-                [disabled]="!neuerKommentar.trim() || submitting">
-          <mat-icon>send</mat-icon> Senden
-        </button>
-      </div>
-
-      <div class="kommentare-list">
-        @for (k of kommentare; track k.id) {
-          <div class="kommentar">
-            <div class="kommentar-header">
-              <strong>{{ k.autor_name }}</strong>
-              <span class="kommentar-date">{{ k.erstellt_am | date:'dd.MM.yyyy HH:mm' }}</span>
-              <button mat-icon-button class="kommentar-delete" matTooltip="Löschen"
-                      (click)="deleteKommentar(k)">
-                <mat-icon>close</mat-icon>
+      <mat-tab-group>
+        <!-- Kommentare -->
+        <mat-tab>
+          <ng-template mat-tab-label>
+            <mat-icon>comment</mat-icon>&nbsp;Kommentare ({{ kommentare.length }})
+          </ng-template>
+          <div class="tab-content">
+            <div class="kommentar-input">
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Neuer Kommentar...</mat-label>
+                <textarea matInput [(ngModel)]="neuerKommentar" rows="2"></textarea>
+              </mat-form-field>
+              <button mat-raised-button color="primary" (click)="addKommentar()"
+                      [disabled]="!neuerKommentar.trim() || submitting">
+                <mat-icon>send</mat-icon>
               </button>
             </div>
-            <p class="kommentar-text">{{ k.text }}</p>
+            <div class="kommentare-list">
+              @for (k of kommentare; track k.id) {
+                <div class="kommentar">
+                  <div class="kommentar-header">
+                    <strong>{{ k.autor_name }}</strong>
+                    <span class="kommentar-date">{{ k.erstellt_am | date:'dd.MM.yyyy HH:mm' }}</span>
+                    <button mat-icon-button class="kommentar-delete" (click)="deleteKommentar(k)">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                  <p class="kommentar-text">{{ k.text }}</p>
+                </div>
+              }
+              @if (kommentare.length === 0) {
+                <p class="no-data">Noch keine Kommentare.</p>
+              }
+            </div>
           </div>
-        }
-        @if (kommentare.length === 0) {
-          <p class="no-comments">Noch keine Kommentare vorhanden.</p>
-        }
-      </div>
+        </mat-tab>
+
+        <!-- Aufgaben -->
+        <mat-tab>
+          <ng-template mat-tab-label>
+            <mat-icon>task_alt</mat-icon>&nbsp;Aufgaben ({{ aufgaben.length }})
+          </ng-template>
+          <div class="tab-content">
+            <div class="inline-form">
+              <mat-form-field appearance="outline" class="flex-grow">
+                <mat-label>Neue Aufgabe...</mat-label>
+                <input matInput [(ngModel)]="neueAufgabeTitel" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Deadline</mat-label>
+                <input matInput type="date" [(ngModel)]="neueAufgabeDeadline" />
+              </mat-form-field>
+              <button mat-raised-button color="primary" (click)="addAufgabe()"
+                      [disabled]="!neueAufgabeTitel.trim()">
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
+            @for (a of aufgaben; track a.id) {
+              <div class="aufgabe-item" [class.erledigt]="a.status === 'ERLEDIGT'">
+                <mat-checkbox [checked]="a.status === 'ERLEDIGT'"
+                              (change)="toggleAufgabe(a)"></mat-checkbox>
+                <div class="aufgabe-info">
+                  <strong>{{ a.titel }}</strong>
+                  @if (a.deadline) {
+                    <span class="aufgabe-deadline">
+                      <mat-icon class="mini-icon">event</mat-icon> {{ a.deadline }}
+                    </span>
+                  }
+                </div>
+                <mat-form-field appearance="outline" class="status-select">
+                  <mat-select [value]="a.status" (selectionChange)="updateAufgabeStatus(a, $event.value)">
+                    <mat-option value="OFFEN">Offen</mat-option>
+                    <mat-option value="IN_ARBEIT">In Arbeit</mat-option>
+                    <mat-option value="ERLEDIGT">Erledigt</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                <button mat-icon-button color="warn" (click)="deleteAufgabe(a)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            }
+            @if (aufgaben.length === 0) {
+              <p class="no-data">Keine Aufgaben vorhanden.</p>
+            }
+          </div>
+        </mat-tab>
+
+        <!-- Wiedervorlagen -->
+        <mat-tab>
+          <ng-template mat-tab-label>
+            <mat-icon>notifications</mat-icon>&nbsp;Wiedervorlagen ({{ wiedervorlagen.length }})
+          </ng-template>
+          <div class="tab-content">
+            <div class="inline-form">
+              <mat-form-field appearance="outline">
+                <mat-label>Datum</mat-label>
+                <input matInput type="date" [(ngModel)]="neueWvDatum" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="flex-grow">
+                <mat-label>Notiz</mat-label>
+                <input matInput [(ngModel)]="neueWvNotiz" />
+              </mat-form-field>
+              <button mat-raised-button color="primary" (click)="addWiedervorlage()"
+                      [disabled]="!neueWvDatum">
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
+            @for (wv of wiedervorlagen; track wv.id) {
+              <div class="wv-item" [class.erledigt]="wv.erledigt">
+                <mat-checkbox [checked]="wv.erledigt" (change)="toggleWiedervorlage(wv)"></mat-checkbox>
+                <div class="wv-info">
+                  <strong>{{ wv.datum }}</strong>
+                  <span>{{ wv.notiz }}</span>
+                </div>
+                <button mat-icon-button color="warn" (click)="deleteWiedervorlage(wv)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            }
+            @if (wiedervorlagen.length === 0) {
+              <p class="no-data">Keine Wiedervorlagen.</p>
+            }
+          </div>
+        </mat-tab>
+
+        <!-- E-Mail -->
+        <mat-tab>
+          <ng-template mat-tab-label>
+            <mat-icon>email</mat-icon>&nbsp;E-Mail
+          </ng-template>
+          <div class="tab-content">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Vorlage wählen</mat-label>
+              <mat-select (selectionChange)="renderEmail($event.value)">
+                @for (v of emailVorlagen; track v.id) {
+                  <mat-option [value]="v.id">{{ v.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @if (renderedEmail) {
+              <div class="rendered-email">
+                <div class="email-betreff"><strong>Betreff:</strong> {{ renderedEmail.betreff }}</div>
+                <div class="email-text">{{ renderedEmail.text }}</div>
+              </div>
+            }
+            @if (emailVorlagen.length === 0) {
+              <p class="no-data">Keine E-Mail-Vorlagen vorhanden.</p>
+            }
+          </div>
+        </mat-tab>
+
+        <!-- Aktivitäten-Log -->
+        <mat-tab>
+          <ng-template mat-tab-label>
+            <mat-icon>history</mat-icon>&nbsp;Aktivitäten
+          </ng-template>
+          <div class="tab-content">
+            @for (a of aktivitaeten; track a.id) {
+              <div class="aktivitaet-item">
+                <div class="aktivitaet-header">
+                  <strong>{{ a.benutzer_name || 'System' }}</strong>
+                  <span class="aktivitaet-date">{{ a.erstellt_am | date:'dd.MM.yyyy HH:mm' }}</span>
+                </div>
+                <span class="aktivitaet-typ">{{ a.typ }}</span>
+                <p class="aktivitaet-text">{{ a.beschreibung }}</p>
+              </div>
+            }
+            @if (aktivitaeten.length === 0) {
+              <p class="no-data">Keine Aktivitäten.</p>
+            }
+          </div>
+        </mat-tab>
+      </mat-tab-group>
     </mat-dialog-content>
 
     <mat-dialog-actions align="end">
@@ -128,6 +268,28 @@ import { LeadService } from '../../services/lead.service';
     </mat-dialog-actions>
   `,
   styles: [`
+    .stage-bar {
+      display: flex;
+      gap: 0.25rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    .stage-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.4rem 0.75rem;
+      border: 2px solid transparent;
+      border-radius: 20px;
+      background: rgba(0,0,0,0.04);
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+    }
+    .stage-btn:hover { background: rgba(0,0,0,0.08); }
+    .stage-btn.active { background: rgba(0,0,0,0.06); font-weight: 600; }
+    .stage-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
     .detail-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -136,7 +298,6 @@ import { LeadService } from '../../services/lead.service';
     .detail-item { display: flex; flex-direction: column; }
     .label { font-size: 0.75rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 0.05em; }
     .detail-item a { color: #1976d2; text-decoration: none; }
-    .detail-item a:hover { text-decoration: underline; }
 
     .score-badge {
       padding: 0.15rem 0.5rem;
@@ -161,15 +322,16 @@ import { LeadService } from '../../services/lead.service';
     .potenzial-mittel { background: #fff9c4; color: #f57f17; }
     .potenzial-niedrig { background: #e0e0e0; color: #616161; }
 
-    .active-social { color: #4caf50; }
+    .divider { margin: 1rem 0; }
 
-    .divider { margin: 1.5rem 0; }
-    h3 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 1rem; }
+    .tab-content { padding: 1rem 0; min-height: 200px; }
+
+    .inline-form { display: flex; gap: 0.5rem; align-items: flex-start; }
+    .flex-grow { flex: 1; }
+    .full-width { width: 100%; }
 
     .kommentar-input { display: flex; gap: 0.5rem; align-items: flex-start; }
-    .full-width { flex: 1; }
-
-    .kommentare-list { max-height: 300px; overflow-y: auto; }
+    .kommentare-list { max-height: 250px; overflow-y: auto; }
     .kommentar {
       padding: 0.75rem;
       border-radius: 8px;
@@ -186,13 +348,66 @@ import { LeadService } from '../../services/lead.service';
     .kommentar-delete { margin-left: auto; }
     .kommentar-delete mat-icon { font-size: 16px; width: 16px; height: 16px; }
     .kommentar-text { margin: 0.25rem 0 0; font-size: 0.9rem; white-space: pre-wrap; }
-    .no-comments { opacity: 0.4; text-align: center; padding: 1rem; }
+
+    .aufgabe-item, .wv-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem;
+      border-radius: 8px;
+      margin-bottom: 0.25rem;
+      background: rgba(0,0,0,0.02);
+    }
+    .aufgabe-item.erledigt, .wv-item.erledigt { opacity: 0.5; text-decoration: line-through; }
+    .aufgabe-info, .wv-info { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+    .aufgabe-deadline { font-size: 0.75rem; opacity: 0.6; display: flex; align-items: center; gap: 0.2rem; }
+    .status-select { width: 120px; }
+    .mini-icon { font-size: 14px; width: 14px; height: 14px; }
+
+    .rendered-email {
+      border: 1px solid rgba(0,0,0,0.1);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .email-betreff { margin-bottom: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid rgba(0,0,0,0.08); }
+    .email-text { white-space: pre-wrap; font-size: 0.9rem; }
+
+    .aktivitaet-item {
+      padding: 0.5rem;
+      border-left: 3px solid rgba(0,0,0,0.1);
+      margin-bottom: 0.5rem;
+      margin-left: 0.5rem;
+    }
+    .aktivitaet-header { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+    .aktivitaet-date { opacity: 0.5; font-size: 0.75rem; }
+    .aktivitaet-typ {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      background: rgba(0,0,0,0.06);
+      margin-top: 0.2rem;
+    }
+    .aktivitaet-text { margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.8; }
+
+    .no-data { opacity: 0.4; text-align: center; padding: 1rem; }
   `]
 })
 export class LeadDetailDialogComponent implements OnInit {
   lead: Lead;
+  pipelineStages = PIPELINE_STAGES;
   kommentare: Kommentar[] = [];
+  aufgaben: Aufgabe[] = [];
+  wiedervorlagen: Wiedervorlage[] = [];
+  aktivitaeten: Aktivitaet[] = [];
+  emailVorlagen: EmailVorlage[] = [];
+  renderedEmail: RenderedEmail | null = null;
+
   neuerKommentar = '';
+  neueAufgabeTitel = '';
+  neueAufgabeDeadline = '';
+  neueWvDatum = '';
+  neueWvNotiz = '';
   submitting = false;
   edited = false;
 
@@ -200,6 +415,9 @@ export class LeadDetailDialogComponent implements OnInit {
     public dialogRef: MatDialogRef<LeadDetailDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: Lead,
     private leadService: LeadService,
+    private aufgabeService: AufgabeService,
+    private wiedervorlageService: WiedervorlageService,
+    private emailVorlageService: EmailVorlageService,
     private snackBar: MatSnackBar,
   ) {
     this.lead = { ...data };
@@ -207,8 +425,27 @@ export class LeadDetailDialogComponent implements OnInit {
 
   ngOnInit() {
     this.loadKommentare();
+    this.loadAufgaben();
+    this.loadWiedervorlagen();
+    this.loadAktivitaeten();
+    this.loadEmailVorlagen();
   }
 
+  // --- Pipeline Stage ---
+  setStage(stage: PipelineStage) {
+    if (stage === this.lead.pipeline_stage || !this.lead.id) return;
+    this.leadService.setStage(this.lead.id, stage).subscribe({
+      next: (updated) => {
+        this.lead.pipeline_stage = updated.pipeline_stage;
+        this.edited = true;
+        this.loadAktivitaeten();
+        this.snackBar.open(`Stage → ${stage}`, 'OK', { duration: 2000 });
+      },
+      error: () => this.snackBar.open('Stage-Änderung fehlgeschlagen.', 'OK', { duration: 3000 }),
+    });
+  }
+
+  // --- Kommentare ---
   loadKommentare() {
     if (this.lead.id) {
       this.leadService.getKommentare(this.lead.id).subscribe(res => {
@@ -226,6 +463,7 @@ export class LeadDetailDialogComponent implements OnInit {
         this.neuerKommentar = '';
         this.submitting = false;
         this.edited = true;
+        this.loadAktivitaeten();
       },
       error: () => {
         this.submitting = false;
@@ -239,6 +477,111 @@ export class LeadDetailDialogComponent implements OnInit {
       this.leadService.deleteKommentar(k.id).subscribe(() => {
         this.kommentare = this.kommentare.filter(c => c.id !== k.id);
         this.edited = true;
+      });
+    }
+  }
+
+  // --- Aufgaben ---
+  loadAufgaben() {
+    if (this.lead.id) {
+      this.aufgabeService.list({ lead: this.lead.id }).subscribe(res => {
+        this.aufgaben = res.results;
+      });
+    }
+  }
+
+  addAufgabe() {
+    if (!this.neueAufgabeTitel.trim() || !this.lead.id) return;
+    this.aufgabeService.create({
+      lead: this.lead.id,
+      titel: this.neueAufgabeTitel.trim(),
+      deadline: this.neueAufgabeDeadline || null,
+    }).subscribe(a => {
+      this.aufgaben.unshift(a);
+      this.neueAufgabeTitel = '';
+      this.neueAufgabeDeadline = '';
+      this.edited = true;
+      this.loadAktivitaeten();
+    });
+  }
+
+  toggleAufgabe(a: Aufgabe) {
+    const newStatus = a.status === 'ERLEDIGT' ? 'OFFEN' : 'ERLEDIGT';
+    this.updateAufgabeStatus(a, newStatus);
+  }
+
+  updateAufgabeStatus(a: Aufgabe, status: string) {
+    this.aufgabeService.update(a.id, { status: status as any }).subscribe(updated => {
+      a.status = updated.status;
+      this.edited = true;
+    });
+  }
+
+  deleteAufgabe(a: Aufgabe) {
+    this.aufgabeService.delete(a.id).subscribe(() => {
+      this.aufgaben = this.aufgaben.filter(x => x.id !== a.id);
+      this.edited = true;
+    });
+  }
+
+  // --- Wiedervorlagen ---
+  loadWiedervorlagen() {
+    if (this.lead.id) {
+      this.wiedervorlageService.list({ lead: this.lead.id }).subscribe(res => {
+        this.wiedervorlagen = res.results;
+      });
+    }
+  }
+
+  addWiedervorlage() {
+    if (!this.neueWvDatum || !this.lead.id) return;
+    this.wiedervorlageService.create({
+      lead: this.lead.id,
+      datum: this.neueWvDatum,
+      notiz: this.neueWvNotiz,
+    }).subscribe(wv => {
+      this.wiedervorlagen.push(wv);
+      this.neueWvDatum = '';
+      this.neueWvNotiz = '';
+      this.edited = true;
+      this.loadAktivitaeten();
+    });
+  }
+
+  toggleWiedervorlage(wv: Wiedervorlage) {
+    this.wiedervorlageService.update(wv.id, { erledigt: !wv.erledigt }).subscribe(updated => {
+      wv.erledigt = updated.erledigt;
+      this.edited = true;
+    });
+  }
+
+  deleteWiedervorlage(wv: Wiedervorlage) {
+    this.wiedervorlageService.delete(wv.id).subscribe(() => {
+      this.wiedervorlagen = this.wiedervorlagen.filter(x => x.id !== wv.id);
+      this.edited = true;
+    });
+  }
+
+  // --- E-Mail ---
+  loadEmailVorlagen() {
+    this.emailVorlageService.list().subscribe(res => {
+      this.emailVorlagen = res.results;
+    });
+  }
+
+  renderEmail(vorlageId: number) {
+    if (!this.lead.id) return;
+    this.leadService.renderEmail(this.lead.id, vorlageId).subscribe({
+      next: (rendered) => this.renderedEmail = rendered,
+      error: () => this.snackBar.open('E-Mail konnte nicht gerendert werden.', 'OK', { duration: 3000 }),
+    });
+  }
+
+  // --- Aktivitäten ---
+  loadAktivitaeten() {
+    if (this.lead.id) {
+      this.leadService.getAktivitaeten(this.lead.id).subscribe(res => {
+        this.aktivitaeten = Array.isArray(res) ? res : (res as any).results || [];
       });
     }
   }

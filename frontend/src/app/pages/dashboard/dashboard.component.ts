@@ -1,6 +1,7 @@
 import { Component, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { SelectionModel } from '@angular/cdk/collections';
 import { MatTableModule, MatTableDataSource } from '@angular/material/table';
 import { MatPaginatorModule, MatPaginator, PageEvent } from '@angular/material/paginator';
@@ -46,6 +47,12 @@ import { ThemeService } from '../../services/theme.service';
           <span class="user-info">{{ auth.currentUser()?.first_name || auth.currentUser()?.username }}</span>
           <button mat-raised-button color="primary" (click)="openLeadDialog()">
             <mat-icon>add</mat-icon> Neuer Lead
+          </button>
+          <button mat-stroked-button (click)="router.navigate(['/pipeline'])">
+            <mat-icon>view_kanban</mat-icon> Pipeline
+          </button>
+          <button mat-stroked-button (click)="router.navigate(['/email-vorlagen'])">
+            <mat-icon>email</mat-icon> E-Mail-Vorlagen
           </button>
           <button mat-stroked-button (click)="openImportDialog()">
             <mat-icon>upload_file</mat-icon> CSV Import
@@ -332,6 +339,7 @@ export class DashboardComponent implements OnInit {
     private dialog: MatDialog,
     private snackBar: MatSnackBar,
     public themeService: ThemeService,
+    public router: Router,
   ) {}
 
   ngOnInit() {

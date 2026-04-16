@@ -182,3 +182,67 @@ export interface Wiedervorlage {
 export interface PipelineSummary {
   [stage: string]: number;
 }
+
+// --- Phase 5: Integrationen ---
+
+export interface WebsiteAnalyse {
+  id: number;
+  lead: number;
+  url: string;
+  ssl_gueltig: boolean;
+  mobil_optimiert: boolean;
+  ladezeit_ms: number | null;
+  hat_viewport_meta: boolean;
+  hat_impressum: boolean;
+  hat_datenschutz: boolean;
+  seo_titel: string;
+  seo_description: string;
+  fehler: string;
+  erstellt_von: number;
+  erstellt_von_name: string;
+  erstellt_am: string;
+}
+
+export interface EmailNachricht {
+  id: number;
+  lead: number;
+  an: string;
+  betreff: string;
+  text: string;
+  gesendet_von: number;
+  gesendet_von_name: string;
+  gesendet_am: string;
+}
+
+export type WebhookEvent = 'lead.erstellt' | 'lead.aktualisiert' | 'lead.geloescht' | 'stage.geaendert' | 'kommentar.erstellt';
+
+export interface Webhook {
+  id: number;
+  url: string;
+  event: WebhookEvent;
+  secret?: string;
+  aktiv: boolean;
+  erstellt_von: number;
+  erstellt_am: string;
+}
+
+export interface WebhookLog {
+  id: number;
+  webhook: number;
+  event: string;
+  payload: Record<string, unknown>;
+  status_code: number | null;
+  response_body: string;
+  erfolg: boolean;
+  erstellt_am: string;
+}
+
+export interface ApiKey {
+  id: number;
+  name: string;
+  key: string;
+  benutzer: number;
+  aktiv: boolean;
+  letzter_zugriff: string | null;
+  erstellt_am: string;
+}

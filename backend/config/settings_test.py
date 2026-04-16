@@ -12,3 +12,7 @@ DATABASES = {
 PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.MD5PasswordHasher',
 ]
+
+# Rate Limiting in Tests deaktivieren
+REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = []  # type: ignore[index]
+REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {}  # type: ignore[index]

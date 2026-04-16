@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     'rest_framework.authtoken',
     'corsheaders',
     'django_filters',
+    'drf_spectacular',
     # Local
     'apps.accounts',
     'apps.leads',
@@ -97,6 +98,30 @@ REST_FRAMEWORK: Dict[str, object] = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 25,
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '100/hour',
+        'user': '1000/hour',
+    },
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+# --- drf-spectacular (OpenAPI 3.0) ---
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'OMA CRM API',
+    'DESCRIPTION': 'REST API für das OMA Customer Relationship Management System.',
+    'VERSION': '2.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'TAGS': [
+        {'name': 'Leads', 'description': 'Lead-Verwaltung'},
+        {'name': 'Pipeline', 'description': 'Pipeline & Workflow'},
+        {'name': 'Team', 'description': 'Team & Zusammenarbeit'},
+        {'name': 'Integrationen', 'description': 'Website-Scanner, Webhooks, E-Mail'},
+        {'name': 'Auth', 'description': 'Authentifizierung'},
+    ],
 }
 
 # --- CORS ---

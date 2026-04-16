@@ -4,6 +4,7 @@ from django.core.validators import validate_email
 from rest_framework import serializers
 
 from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
+from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
 
 
 class KommentarSerializer(serializers.ModelSerializer):
@@ -209,3 +210,57 @@ class ImportExportLogSerializer(serializers.ModelSerializer):
         if obj.benutzer:
             return obj.benutzer.get_full_name() or obj.benutzer.username
         return None
+
+
+class WebsiteAnalyseSerializer(serializers.ModelSerializer):
+    erstellt_von_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WebsiteAnalyse
+        fields = [
+            'id', 'lead', 'url', 'ssl_gueltig', 'mobil_optimiert',
+            'ladezeit_ms', 'hat_viewport_meta', 'hat_impressum',
+            'hat_datenschutz', 'seo_titel', 'seo_description',
+            'fehler', 'erstellt_von', 'erstellt_von_name', 'erstellt_am',
+        ]
+        read_only_fields = ['erstellt_von', 'erstellt_am']
+
+    def get_erstellt_von_name(self, obj):
+        if obj.erstellt_von:
+            return obj.erstellt_von.get_full_name() or obj.erstellt_von.username
+        return None
+
+
+class EmailNachrichtSerializer(serializers.ModelSerializer):
+    gesendet_von_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EmailNachricht
+        fields = ['id', 'lead', 'an', 'betreff', 'text', 'gesendet_von', 'gesendet_von_name', 'gesendet_am']
+        read_only_fields = ['gesendet_von', 'gesendet_am']
+
+    def get_gesendet_von_name(self, obj):
+        if obj.gesendet_von:
+            return obj.gesendet_von.get_full_name() or obj.gesendet_von.username
+        return None
+
+
+class WebhookSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Webhook
+        fields = ['id', 'url', 'event', 'secret', 'aktiv', 'erstellt_von', 'erstellt_am']
+        read_only_fields = ['erstellt_von', 'erstellt_am']
+        extra_kwargs = {'secret': {'write_only': True}}
+
+
+class WebhookLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WebhookLog
+        fields = ['id', 'webhook', 'event', 'payload', 'status_code', 'response_body', 'erfolg', 'erstellt_am']
+
+
+class ApiKeySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ApiKey
+        fields = ['id', 'name', 'key', 'benutzer', 'aktiv', 'letzter_zugriff', 'erstellt_am']
+        read_only_fields = ['key', 'benutzer', 'letzter_zugriff', 'erstellt_am']

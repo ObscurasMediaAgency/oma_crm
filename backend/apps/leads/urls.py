@@ -5,6 +5,8 @@ from .views import (
     AktivitaetViewSet, AufgabeViewSet, BenachrichtigungViewSet,
     EmailVorlageViewSet, ImportExportLogViewSet,
     KommentarViewSet, LeadViewSet, WiedervorlageViewSet,
+    WebsiteAnalyseViewSet, EmailNachrichtViewSet,
+    WebhookViewSet, ApiKeyViewSet,
 )
 
 router = DefaultRouter()
@@ -16,6 +18,10 @@ router.register(r'aktivitaeten', AktivitaetViewSet, basename='aktivitaet')
 router.register(r'wiedervorlagen', WiedervorlageViewSet, basename='wiedervorlage')
 router.register(r'benachrichtigungen', BenachrichtigungViewSet, basename='benachrichtigung')
 router.register(r'import-export-logs', ImportExportLogViewSet, basename='import-export-log')
+router.register(r'website-analysen', WebsiteAnalyseViewSet, basename='website-analyse')
+router.register(r'emails', EmailNachrichtViewSet, basename='email-nachricht')
+router.register(r'webhooks', WebhookViewSet, basename='webhook')
+router.register(r'api-keys', ApiKeyViewSet, basename='api-key')
 
 urlpatterns = [
     path('', include(router.urls)),

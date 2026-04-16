@@ -59,6 +59,9 @@ import { ThemeService } from '../../services/theme.service';
           <button mat-stroked-button (click)="router.navigate(['/team'])">
             <mat-icon>groups</mat-icon> Team
           </button>
+          <button mat-stroked-button (click)="router.navigate(['/integrationen'])">
+            <mat-icon>integration_instructions</mat-icon> Integrationen
+          </button>
           <button mat-stroked-button (click)="openImportDialog()">
             <mat-icon>upload_file</mat-icon> CSV Import
           </button>

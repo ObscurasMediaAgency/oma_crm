@@ -12,10 +12,13 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
+from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
 from .serializers import (
     AktivitaetSerializer, AufgabeSerializer, BenachrichtigungSerializer,
     EmailVorlageSerializer, ImportExportLogSerializer,
     KommentarSerializer, LeadListSerializer, LeadSerializer, WiedervorlageSerializer,
+    WebsiteAnalyseSerializer, EmailNachrichtSerializer,
+    WebhookSerializer, WebhookLogSerializer, ApiKeySerializer,
 )
 
 logger = logging.getLogger('apps.leads')
@@ -82,12 +85,21 @@ class LeadViewSet(viewsets.ModelViewSet):
             beschreibung=f'Lead "{lead.firmenname}" erstellt.',
             benutzer=self.request.user,
         )
+        from .services.webhooks import dispatch_webhook
+        dispatch_webhook('lead.erstellt', {
+            'lead_id': lead.pk, 'firmenname': lead.firmenname,
+            'branche': lead.branche, 'ort': lead.ort,
+        })
 
     def perform_update(self, serializer):
         old_stage = serializer.instance.pipeline_stage
         old_zugewiesen = serializer.instance.zugewiesen_an_id
         lead = serializer.save()
         logger.info('Lead aktualisiert: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
+        from .services.webhooks import dispatch_webhook
+        dispatch_webhook('lead.aktualisiert', {
+            'lead_id': lead.pk, 'firmenname': lead.firmenname,
+        })
         if lead.pipeline_stage != old_stage:
             Aktivitaet.objects.create(
                 lead=lead, typ=Aktivitaet.Typ.STAGE_GEAENDERT,
@@ -117,6 +129,10 @@ class LeadViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         logger.info('Lead gelöscht: id=%s firma="%s" von=%s', instance.pk, instance.firmenname, self.request.user)
+        from .services.webhooks import dispatch_webhook
+        dispatch_webhook('lead.geloescht', {
+            'lead_id': instance.pk, 'firmenname': instance.firmenname,
+        })
         super().perform_destroy(instance)
 
     @action(detail=False, methods=['get'], url_path='export')
@@ -453,6 +469,12 @@ class KommentarViewSet(viewsets.ModelViewSet):
                     f'{self.request.user} hat dich erwähnt: "{kommentar.text[:100]}"',
                     lead=lead,
                 )
+        # Webhook
+        from .services.webhooks import dispatch_webhook
+        dispatch_webhook('kommentar.erstellt', {
+            'lead_id': lead.pk, 'kommentar_id': kommentar.pk,
+            'text': kommentar.text[:200],
+        })
 
 
 class AufgabeViewSet(viewsets.ModelViewSet):
@@ -570,3 +592,140 @@ class ImportExportLogViewSet(viewsets.ReadOnlyModelViewSet):
         if aktion:
             qs = qs.filter(aktion=aktion.upper())
         return qs
+
+
+class WebsiteAnalyseViewSet(viewsets.ReadOnlyModelViewSet):
+    """Website-Analysen anzeigen und neue Scans starten."""
+    serializer_class = WebsiteAnalyseSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        qs = WebsiteAnalyse.objects.select_related('lead', 'erstellt_von').all()
+        lead_id = self.request.query_params.get('lead')
+        if lead_id:
+            qs = qs.filter(lead_id=lead_id)
+        return qs
+
+    @action(detail=False, methods=['post'], url_path='scan')
+    def scan(self, request):
+        """Startet einen Website-Scan für einen Lead."""
+        from .services import scan_website
+
+        lead_id = request.data.get('lead_id')
+        url = request.data.get('url')
+
+        if not lead_id:
+            return Response({'error': 'lead_id ist erforderlich.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            lead = Lead.objects.get(pk=lead_id)
+        except Lead.DoesNotExist:
+            return Response({'error': 'Lead nicht gefunden.'}, status=status.HTTP_404_NOT_FOUND)
+
+        scan_url = url or lead.website
+        if not scan_url:
+            return Response({'error': 'Keine URL angegeben und Lead hat keine Website.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        result = scan_website(scan_url)
+        analyse = WebsiteAnalyse.objects.create(
+            lead=lead, erstellt_von=request.user, **result,
+        )
+        logger.info('Website-Scan: lead=%s url=%s von=%s', lead.pk, scan_url, request.user)
+
+        # Aktivität loggen
+        Aktivitaet.objects.create(
+            lead=lead, typ=Aktivitaet.Typ.WEBSITE_SCAN,
+            beschreibung=f'Website-Analyse durchgeführt: {scan_url}',
+            benutzer=request.user,
+        )
+
+        serializer = WebsiteAnalyseSerializer(analyse)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class EmailNachrichtViewSet(viewsets.ModelViewSet):
+    """E-Mails pro Lead anzeigen und senden."""
+    serializer_class = EmailNachrichtSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_queryset(self):
+        qs = EmailNachricht.objects.select_related('lead', 'gesendet_von').all()
+        lead_id = self.request.query_params.get('lead')
+        if lead_id:
+            qs = qs.filter(lead_id=lead_id)
+        return qs
+
+    def perform_create(self, serializer):
+        email = serializer.save(gesendet_von=self.request.user)
+        logger.info('E-Mail gesendet: lead=%s an=%s von=%s', email.lead_id, email.an, self.request.user)
+
+        # Aktivität loggen
+        Aktivitaet.objects.create(
+            lead=email.lead, typ=Aktivitaet.Typ.EMAIL,
+            beschreibung=f'E-Mail gesendet an {email.an}: {email.betreff}',
+            benutzer=self.request.user,
+        )
+
+        # Webhook auslösen
+        from .services.webhooks import dispatch_webhook
+        dispatch_webhook('kommentar.erstellt', {
+            'lead_id': email.lead_id,
+            'email_id': email.pk,
+            'an': email.an,
+            'betreff': email.betreff,
+        })
+
+
+class WebhookViewSet(viewsets.ModelViewSet):
+    """CRUD für Webhook-Registrierungen (nur Admin/Manager)."""
+    serializer_class = WebhookSerializer
+    permission_classes = [permissions.IsAuthenticated, IsAdminOrManager]
+
+    def get_queryset(self):
+        return Webhook.objects.filter(erstellt_von=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(erstellt_von=self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='test')
+    def test_webhook(self, request, pk=None):
+        """Sendet ein Test-Event an den Webhook."""
+        webhook = self.get_object()
+        from .services.webhooks import _send_webhook
+        _send_webhook(webhook, 'test', {'message': 'Test-Event von OMA CRM'})
+        last_log = WebhookLog.objects.filter(webhook=webhook).first()
+        if last_log:
+            return Response(WebhookLogSerializer(last_log).data)
+        return Response({'status': 'gesendet'})
+
+    @action(detail=True, methods=['get'], url_path='logs')
+    def logs(self, request, pk=None):
+        """Webhook-Logs für diesen Webhook."""
+        webhook = self.get_object()
+        logs = WebhookLog.objects.filter(webhook=webhook)[:50]
+        serializer = WebhookLogSerializer(logs, many=True)
+        return Response(serializer.data)
+
+
+class ApiKeyViewSet(viewsets.ModelViewSet):
+    """API-Key-Verwaltung (nur eigene Keys)."""
+    serializer_class = ApiKeySerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return ApiKey.objects.filter(benutzer=self.request.user)
+
+    def perform_create(self, serializer):
+        import secrets
+        key = secrets.token_hex(32)
+        serializer.save(benutzer=self.request.user, key=key)
+
+    @action(detail=True, methods=['post'], url_path='regenerate')
+    def regenerate(self, request, pk=None):
+        """Generiert einen neuen Key."""
+        import secrets
+        api_key = self.get_object()
+        api_key.key = secrets.token_hex(32)
+        api_key.save(update_fields=['key'])
+        return Response(ApiKeySerializer(api_key).data)

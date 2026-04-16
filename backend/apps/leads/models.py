@@ -275,6 +275,8 @@ class Aktivitaet(models.Model):
         ZUGEWIESEN = 'ZUGEWIESEN', 'Lead zugewiesen'
         KONTAKTIERT = 'KONTAKTIERT', 'Kontakt hergestellt'
         WIEDERVORLAGE = 'WIEDERVORLAGE', 'Wiedervorlage erstellt'
+        EMAIL = 'EMAIL', 'E-Mail gesendet'
+        WEBSITE_SCAN = 'WEBSITE_SCAN', 'Website analysiert'
 
     lead = models.ForeignKey(
         Lead, on_delete=models.CASCADE,
@@ -388,3 +390,135 @@ class ImportExportLog(models.Model):
 
     def __str__(self):
         return f'{self.get_aktion_display()} von {self.benutzer} ({self.erstellt_am:%d.%m.%Y %H:%M})'
+
+
+class WebsiteAnalyse(models.Model):
+    """Ergebnis einer automatischen Website-Analyse."""
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        related_name='website_analysen',
+    )
+    url = models.URLField()
+    ssl_gueltig = models.BooleanField(default=False)
+    mobil_optimiert = models.BooleanField(default=False)
+    ladezeit_ms = models.PositiveIntegerField(null=True, blank=True)
+    hat_viewport_meta = models.BooleanField(default=False)
+    hat_impressum = models.BooleanField(default=False)
+    hat_datenschutz = models.BooleanField(default=False)
+    seo_titel = models.CharField(max_length=500, blank=True, default='')
+    seo_description = models.CharField(max_length=1000, blank=True, default='')
+    fehler = models.TextField(blank=True, default='')
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+    )
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Website-Analyse'
+        verbose_name_plural = 'Website-Analysen'
+
+    def __str__(self):
+        return f'Analyse {self.url} ({self.erstellt_am:%d.%m.%Y})'
+
+
+class EmailNachricht(models.Model):
+    """Gesendete E-Mail, zugeordnet zu einem Lead."""
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        related_name='emails',
+    )
+    an = models.EmailField()
+    betreff = models.CharField(max_length=500)
+    text = models.TextField()
+    gesendet_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+    )
+    gesendet_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-gesendet_am']
+        verbose_name = 'E-Mail-Nachricht'
+        verbose_name_plural = 'E-Mail-Nachrichten'
+
+    def __str__(self):
+        return f'E-Mail an {self.an}: {self.betreff[:50]}'
+
+
+class Webhook(models.Model):
+    """Webhook-Registrierung für externe Systeme."""
+
+    class Event(models.TextChoices):
+        LEAD_ERSTELLT = 'lead.erstellt', 'Lead erstellt'
+        LEAD_AKTUALISIERT = 'lead.aktualisiert', 'Lead aktualisiert'
+        LEAD_GELOESCHT = 'lead.geloescht', 'Lead gelöscht'
+        STAGE_GEAENDERT = 'stage.geaendert', 'Pipeline-Stage geändert'
+        KOMMENTAR_ERSTELLT = 'kommentar.erstellt', 'Kommentar erstellt'
+
+    url = models.URLField()
+    event = models.CharField(max_length=30, choices=Event.choices)
+    secret = models.CharField(max_length=255, blank=True, default='')
+    aktiv = models.BooleanField(default=True)
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Webhook'
+        verbose_name_plural = 'Webhooks'
+        unique_together = ['url', 'event']
+
+    def __str__(self):
+        return f'Webhook {self.get_event_display()} → {self.url}'
+
+
+class WebhookLog(models.Model):
+    """Log eines Webhook-Aufrufs."""
+    webhook = models.ForeignKey(
+        Webhook, on_delete=models.CASCADE,
+        related_name='logs',
+    )
+    event = models.CharField(max_length=30)
+    payload = models.JSONField()
+    status_code = models.PositiveIntegerField(null=True, blank=True)
+    response_body = models.TextField(blank=True, default='')
+    erfolg = models.BooleanField(default=False)
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Webhook-Log'
+        verbose_name_plural = 'Webhook-Logs'
+
+    def __str__(self):
+        return f'Webhook-Log {self.event} ({self.status_code})'
+
+
+class ApiKey(models.Model):
+    """API-Key für externen Zugriff (REST API v2)."""
+    name = models.CharField(max_length=255)
+    key = models.CharField(max_length=64, unique=True, db_index=True)
+    benutzer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='api_keys',
+    )
+    aktiv = models.BooleanField(default=True)
+    letzter_zugriff = models.DateTimeField(null=True, blank=True)
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'API-Key'
+        verbose_name_plural = 'API-Keys'
+
+    def __str__(self):
+        return f'API-Key "{self.name}" ({self.benutzer})'

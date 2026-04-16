@@ -84,17 +84,21 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 
 ---
 
-## 🔌 Phase 5 — Integrationen (Q3 2027)
+## ✅ Phase 5 — Integrationen (abgeschlossen)
 
 > *Das CRM als Zentrale.*
 
-- [ ] **Website-Scanner** — Automatische Bewertung per URL (Lighthouse-Score, Mobile-Check, SSL)
-- [ ] **Google Maps API** — Adress-Validierung, Entfernungsberechnung
-- [ ] **Handelsregister-API** — Firmendaten automatisch anreichern
-- [ ] **E-Mail-Integration** — Gesendete Mails direkt am Lead tracken
-- [ ] **Kalender-Sync** — Termine mit Google Calendar / Outlook synchronisieren
-- [ ] **Webhook-System** — Events an externe Systeme pushen
-- [ ] **REST API v2** — OpenAPI 3.0 Dokumentation, Rate Limiting, API Keys
+- [x] **Website-Scanner** — Automatische Bewertung per URL (SSL-Check, Mobile-Check, SEO-Basics, Impressum/Datenschutz)
+- [ ] **Google Maps API** — Adress-Validierung, Entfernungsberechnung *(vorbereitet, API-Key erforderlich)*
+- [ ] **Handelsregister-API** — Firmendaten automatisch anreichern *(vorbereitet, API-Key erforderlich)*
+- [x] **E-Mail-Integration** — Gesendete Mails direkt am Lead tracken
+- [ ] **Kalender-Sync** — Termine mit Google Calendar / Outlook synchronisieren *(geplant, OAuth erforderlich)*
+- [x] **Webhook-System** — Events an externe Systeme pushen (HMAC-Signatur, Logs, Test-Funktion)
+- [x] **REST API v2** — OpenAPI 3.0 Dokumentation (Swagger UI + ReDoc), Rate Limiting, API Keys
+- [x] **Integrationen-Seite** — Admin-UI für Webhooks, API-Keys, API-Docs (`/integrationen`)
+- [x] **Website-Scan im Lead-Detail** — Scan-Button direkt im Lead-Dialog
+- [x] **Backend-Tests** — 31 neue Tests (Website-Scanner, Webhooks, API-Keys, OpenAPI)
+- [x] **Frontend-Tests** — 17 neue Tests (IntegrationService)
 
 ---
 

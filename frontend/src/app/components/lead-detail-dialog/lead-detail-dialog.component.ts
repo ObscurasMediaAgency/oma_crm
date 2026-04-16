@@ -12,11 +12,12 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { Aktivitaet, Aufgabe, Kommentar, Lead, PIPELINE_STAGES, PipelineStage, Wiedervorlage, EmailVorlage, RenderedEmail } from '../../models/interfaces';
+import { Aktivitaet, Aufgabe, Kommentar, Lead, PIPELINE_STAGES, PipelineStage, Wiedervorlage, EmailVorlage, RenderedEmail, WebsiteAnalyse } from '../../models/interfaces';
 import { LeadService } from '../../services/lead.service';
 import { AufgabeService } from '../../services/aufgabe.service';
 import { WiedervorlageService } from '../../services/wiedervorlage.service';
 import { EmailVorlageService } from '../../services/email-vorlage.service';
+import { IntegrationService } from '../../services/integration.service';
 
 @Component({
   selector: 'app-lead-detail-dialog',
@@ -239,6 +240,66 @@ import { EmailVorlageService } from '../../services/email-vorlage.service';
           </div>
         </mat-tab>
 
+        <!-- Website-Analyse -->
+        <mat-tab>
+          <ng-template mat-tab-label>
+            <mat-icon>language</mat-icon>&nbsp;Website-Scan
+          </ng-template>
+          <div class="tab-content">
+            <div class="scan-actions">
+              <button mat-raised-button color="primary" (click)="startScan()"
+                      [disabled]="scanning">
+                <mat-icon>radar</mat-icon>
+                {{ scanning ? 'Scannt...' : 'Website scannen' }}
+              </button>
+              @if (!lead.website) {
+                <span class="no-data">Keine Website hinterlegt</span>
+              }
+            </div>
+            @for (a of websiteAnalysen; track a.id) {
+              <div class="analyse-card">
+                <div class="analyse-header">
+                  <strong>{{ a.url }}</strong>
+                  <span class="analyse-date">{{ a.erstellt_am | date:'dd.MM.yyyy HH:mm' }}</span>
+                </div>
+                @if (a.fehler) {
+                  <div class="analyse-error">
+                    <mat-icon>error</mat-icon> {{ a.fehler }}
+                  </div>
+                } @else {
+                  <div class="analyse-checks">
+                    <span [class.check-ok]="a.ssl_gueltig" [class.check-fail]="!a.ssl_gueltig">
+                      <mat-icon>{{ a.ssl_gueltig ? 'lock' : 'lock_open' }}</mat-icon> SSL
+                    </span>
+                    <span [class.check-ok]="a.mobil_optimiert" [class.check-fail]="!a.mobil_optimiert">
+                      <mat-icon>{{ a.mobil_optimiert ? 'smartphone' : 'desktop_windows' }}</mat-icon> Mobil
+                    </span>
+                    <span [class.check-ok]="a.hat_impressum" [class.check-fail]="!a.hat_impressum">
+                      <mat-icon>{{ a.hat_impressum ? 'check_circle' : 'cancel' }}</mat-icon> Impressum
+                    </span>
+                    <span [class.check-ok]="a.hat_datenschutz" [class.check-fail]="!a.hat_datenschutz">
+                      <mat-icon>{{ a.hat_datenschutz ? 'check_circle' : 'cancel' }}</mat-icon> Datenschutz
+                    </span>
+                    @if (a.ladezeit_ms) {
+                      <span class="ladezeit">
+                        <mat-icon>speed</mat-icon> {{ a.ladezeit_ms }}ms
+                      </span>
+                    }
+                  </div>
+                  @if (a.seo_titel) {
+                    <div class="seo-info">
+                      <strong>SEO-Titel:</strong> {{ a.seo_titel }}
+                    </div>
+                  }
+                }
+              </div>
+            }
+            @if (websiteAnalysen.length === 0 && !scanning) {
+              <p class="no-data">Noch keine Website-Analyse durchgeführt.</p>
+            }
+          </div>
+        </mat-tab>
+
         <!-- Aktivitäten-Log -->
         <mat-tab>
           <ng-template mat-tab-label>
@@ -391,6 +452,32 @@ import { EmailVorlageService } from '../../services/email-vorlage.service';
     .aktivitaet-text { margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.8; }
 
     .no-data { opacity: 0.4; text-align: center; padding: 1rem; }
+
+    .scan-actions { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+    .analyse-card {
+      padding: 0.75rem;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.03);
+      margin-bottom: 0.5rem;
+    }
+    .analyse-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .analyse-date { opacity: 0.5; font-size: 0.75rem; }
+    .analyse-checks {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      span { display: flex; align-items: center; gap: 0.25rem; font-size: 0.85rem; }
+    }
+    .check-ok { color: #2e7d32; }
+    .check-fail { color: #c62828; }
+    .ladezeit { color: #1565c0; }
+    .analyse-error { color: #c62828; display: flex; align-items: center; gap: 0.25rem; }
+    .seo-info { margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.8; }
   `]
 })
 export class LeadDetailDialogComponent implements OnInit {
@@ -402,6 +489,8 @@ export class LeadDetailDialogComponent implements OnInit {
   aktivitaeten: Aktivitaet[] = [];
   emailVorlagen: EmailVorlage[] = [];
   renderedEmail: RenderedEmail | null = null;
+  websiteAnalysen: WebsiteAnalyse[] = [];
+  scanning = false;
 
   neuerKommentar = '';
   neueAufgabeTitel = '';
@@ -418,6 +507,7 @@ export class LeadDetailDialogComponent implements OnInit {
     private aufgabeService: AufgabeService,
     private wiedervorlageService: WiedervorlageService,
     private emailVorlageService: EmailVorlageService,
+    private integrationService: IntegrationService,
     private snackBar: MatSnackBar,
   ) {
     this.lead = { ...data };
@@ -429,6 +519,7 @@ export class LeadDetailDialogComponent implements OnInit {
     this.loadWiedervorlagen();
     this.loadAktivitaeten();
     this.loadEmailVorlagen();
+    this.loadWebsiteAnalysen();
   }
 
   // --- Pipeline Stage ---
@@ -574,6 +665,32 @@ export class LeadDetailDialogComponent implements OnInit {
     this.leadService.renderEmail(this.lead.id, vorlageId).subscribe({
       next: (rendered) => this.renderedEmail = rendered,
       error: () => this.snackBar.open('E-Mail konnte nicht gerendert werden.', 'OK', { duration: 3000 }),
+    });
+  }
+
+  // --- Website-Analyse ---
+  loadWebsiteAnalysen() {
+    if (this.lead.id) {
+      this.integrationService.getAnalysen(this.lead.id).subscribe(res => {
+        this.websiteAnalysen = res.results;
+      });
+    }
+  }
+
+  startScan() {
+    if (!this.lead.id) return;
+    this.scanning = true;
+    this.integrationService.scanWebsite(this.lead.id).subscribe({
+      next: (analyse) => {
+        this.websiteAnalysen.unshift(analyse);
+        this.scanning = false;
+        this.loadAktivitaeten();
+        this.snackBar.open('Website-Scan abgeschlossen', 'OK', { duration: 3000 });
+      },
+      error: (err) => {
+        this.scanning = false;
+        this.snackBar.open(err.error?.error || 'Scan fehlgeschlagen', 'OK', { duration: 3000 });
+      },
     });
   }
 

@@ -27,6 +27,12 @@ export const routes: Routes = [
       import('./pages/team-dashboard/team-dashboard.component').then(m => m.TeamDashboardComponent),
   },
   {
+    path: 'integrationen',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/integrationen/integrationen.component').then(m => m.IntegrationenComponent),
+  },
+  {
     path: 'login',
     loadComponent: () =>
       import('./pages/login/login.component').then(m => m.LoginComponent),

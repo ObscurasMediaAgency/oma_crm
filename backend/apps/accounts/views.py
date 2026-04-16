@@ -6,6 +6,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .models import User
 from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
 
 logger = logging.getLogger('apps.accounts')
@@ -58,3 +59,10 @@ class MeView(APIView):
     def get(self, request: Request) -> Response:
         logger.debug('Me-Abfrage: user=%s', request.user)
         return Response(UserSerializer(request.user).data)
+
+
+class UserListView(APIView):
+    """Liste aller aktiven Benutzer (für Zuweisungen, Mentions, Team-Dashboard)."""
+    def get(self, request: Request) -> Response:
+        users = User.objects.filter(is_active=True).order_by('first_name', 'username')
+        return Response(UserSerializer(users, many=True).data)

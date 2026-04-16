@@ -324,5 +324,67 @@ class Wiedervorlage(models.Model):
     def __str__(self):
         return f'Wiedervorlage {self.datum} – {self.lead.firmenname}'
 
+
+class Benachrichtigung(models.Model):
+    """In-App-Benachrichtigung für Benutzer."""
+
+    class Typ(models.TextChoices):
+        LEAD_ZUGEWIESEN = 'LEAD_ZUGEWIESEN', 'Lead zugewiesen'
+        KOMMENTAR = 'KOMMENTAR', 'Neuer Kommentar'
+        MENTION = 'MENTION', 'Erwähnung in Kommentar'
+        STAGE_GEAENDERT = 'STAGE_GEAENDERT', 'Pipeline-Stage geändert'
+        AUFGABE = 'AUFGABE', 'Neue Aufgabe'
+        WIEDERVORLAGE = 'WIEDERVORLAGE', 'Wiedervorlage fällig'
+
+    empfaenger = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='benachrichtigungen',
+    )
+    typ = models.CharField(max_length=20, choices=Typ.choices)
+    titel = models.CharField(max_length=255)
+    nachricht = models.TextField()
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE,
+        null=True, blank=True,
+        related_name='benachrichtigungen',
+    )
+    gelesen = models.BooleanField(default=False)
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Benachrichtigung'
+        verbose_name_plural = 'Benachrichtigungen'
+
     def __str__(self):
-        return f'Kommentar von {self.autor} zu {self.lead} ({self.erstellt_am:%d.%m.%Y})'
+        return f'{self.get_typ_display()} → {self.empfaenger}'
+
+
+class ImportExportLog(models.Model):
+    """Protokoll aller Import/Export-Vorgänge."""
+
+    class Aktion(models.TextChoices):
+        IMPORT = 'IMPORT', 'CSV-Import'
+        EXPORT = 'EXPORT', 'CSV-Export'
+
+    benutzer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='import_export_logs',
+    )
+    aktion = models.CharField(max_length=10, choices=Aktion.choices)
+    dateiname = models.CharField(max_length=255, blank=True, default='')
+    anzahl_datensaetze = models.PositiveIntegerField(default=0)
+    anzahl_fehler = models.PositiveIntegerField(default=0)
+    details = models.TextField(blank=True, default='')
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Import/Export-Log'
+        verbose_name_plural = 'Import/Export-Logs'
+
+    def __str__(self):
+        return f'{self.get_aktion_display()} von {self.benutzer} ({self.erstellt_am:%d.%m.%Y %H:%M})'

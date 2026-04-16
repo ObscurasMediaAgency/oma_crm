@@ -402,3 +402,195 @@ class TestPhase3API:
         resp = self.client.get(f'/api/v1/aktivitaeten/?lead={self.lead.id}')
         types = [a['typ'] for a in resp.json()['results']]
         assert 'WIEDERVORLAGE' in types
+
+
+@pytest.mark.django_db
+class TestPhase4API:
+    """Tests für Phase 4: Team & Zusammenarbeit."""
+
+    def setup_method(self):
+        self.client = APIClient()
+        self.admin = UserFactory(rolle='ADMIN')
+        self.mitarbeiter = UserFactory(rolle='MITARBEITER', first_name='Max', last_name='Müller')
+        self.rechercheur = UserFactory(rolle='RECHERCHEUR', first_name='Lisa', last_name='Schmidt')
+        self.manager = UserFactory(rolle='MANAGER', first_name='Anna', last_name='Weber')
+        self.client.force_authenticate(user=self.admin)
+        self.lead = LeadFactory(erfasst_von=self.admin)
+
+    # --- Rollen-Erweiterung ---
+    def test_neue_rollen_existieren(self):
+        from apps.accounts.models import User
+        assert 'RECHERCHEUR' in [c[0] for c in User.Rolle.choices]
+        assert 'MANAGER' in [c[0] for c in User.Rolle.choices]
+
+    def test_rechercheur_kann_leads_lesen(self):
+        self.client.force_authenticate(user=self.rechercheur)
+        resp = self.client.get('/api/v1/leads/')
+        assert resp.status_code == 200
+
+    def test_rechercheur_kann_lead_erstellen(self):
+        self.client.force_authenticate(user=self.rechercheur)
+        resp = self.client.post('/api/v1/leads/', {
+            'firmenname': 'Recherche GmbH', 'branche': 'IT', 'ort': 'Berlin',
+            'website_modern': 3, 'mobil_optimiert': 3, 'klar_verstaendlich': 3,
+        })
+        assert resp.status_code == 201
+
+    def test_rechercheur_kann_nicht_aendern(self):
+        self.client.force_authenticate(user=self.rechercheur)
+        resp = self.client.patch(f'/api/v1/leads/{self.lead.id}/', {'firmenname': 'Geändert'})
+        assert resp.status_code == 403
+
+    def test_rechercheur_kann_nicht_loeschen(self):
+        self.client.force_authenticate(user=self.rechercheur)
+        resp = self.client.delete(f'/api/v1/leads/{self.lead.id}/')
+        assert resp.status_code == 403
+
+    def test_manager_hat_vollen_zugriff(self):
+        self.client.force_authenticate(user=self.manager)
+        resp = self.client.patch(f'/api/v1/leads/{self.lead.id}/', {'firmenname': 'Manager Edit'})
+        assert resp.status_code == 200
+
+    def test_ist_manager_property(self):
+        assert self.admin.ist_manager is True
+        assert self.manager.ist_manager is True
+        assert self.mitarbeiter.ist_manager is False
+        assert self.rechercheur.ist_manager is False
+
+    # --- Team-Dashboard ---
+    def test_team_stats(self):
+        LeadFactory(erfasst_von=self.mitarbeiter, pipeline_stage='GEWONNEN')
+        LeadFactory(erfasst_von=self.mitarbeiter, pipeline_stage='KONTAKTIERT')
+        LeadFactory(erfasst_von=self.admin, pipeline_stage='RECHERCHIERT')
+        resp = self.client.get('/api/v1/leads/team-stats/')
+        assert resp.status_code == 200
+        data = resp.json()
+        assert isinstance(data, list)
+        # Finde den Mitarbeiter
+        ma = next(u for u in data if u['id'] == self.mitarbeiter.id)
+        assert ma['erfasste_leads'] == 2
+        assert ma['gewonnene_leads'] == 1
+
+    # --- Benachrichtigungen ---
+    def test_benachrichtigung_bei_lead_zuweisung(self):
+        self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {'user_id': self.mitarbeiter.id})
+        self.client.force_authenticate(user=self.mitarbeiter)
+        resp = self.client.get('/api/v1/benachrichtigungen/')
+        assert resp.status_code == 200
+        assert resp.json()['count'] >= 1
+        typen = [n['typ'] for n in resp.json()['results']]
+        assert 'LEAD_ZUGEWIESEN' in typen
+
+    def test_ungelesen_count(self):
+        self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {'user_id': self.mitarbeiter.id})
+        self.client.force_authenticate(user=self.mitarbeiter)
+        resp = self.client.get('/api/v1/benachrichtigungen/ungelesen/')
+        assert resp.status_code == 200
+        assert resp.json()['count'] >= 1
+
+    def test_alle_gelesen_markieren(self):
+        self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {'user_id': self.mitarbeiter.id})
+        self.client.force_authenticate(user=self.mitarbeiter)
+        resp = self.client.post('/api/v1/benachrichtigungen/alle-gelesen/')
+        assert resp.status_code == 200
+        assert resp.json()['updated'] >= 1
+        # Nochmal prüfen
+        resp2 = self.client.get('/api/v1/benachrichtigungen/ungelesen/')
+        assert resp2.json()['count'] == 0
+
+    def test_benachrichtigung_als_gelesen_markieren(self):
+        self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {'user_id': self.mitarbeiter.id})
+        self.client.force_authenticate(user=self.mitarbeiter)
+        notifs = self.client.get('/api/v1/benachrichtigungen/')
+        nid = notifs.json()['results'][0]['id']
+        resp = self.client.patch(f'/api/v1/benachrichtigungen/{nid}/', {'gelesen': True})
+        assert resp.status_code == 200
+        assert resp.json()['gelesen'] is True
+
+    def test_keine_selbst_benachrichtigung(self):
+        """Admin weist sich selbst zu → keine Benachrichtigung."""
+        self.client.post(f'/api/v1/leads/{self.lead.id}/assign/', {'user_id': self.admin.id})
+        resp = self.client.get('/api/v1/benachrichtigungen/')
+        assert resp.json()['count'] == 0
+
+    # --- Kommentar-Mentions ---
+    def test_mention_erzeugt_benachrichtigung(self):
+        self.client.post('/api/v1/kommentare/', {
+            'lead': self.lead.id,
+            'text': f'Hey @{self.mitarbeiter.username}, schau dir das an!',
+        })
+        self.client.force_authenticate(user=self.mitarbeiter)
+        resp = self.client.get('/api/v1/benachrichtigungen/')
+        typen = [n['typ'] for n in resp.json()['results']]
+        assert 'MENTION' in typen
+
+    def test_mention_keine_selbst_benachrichtigung(self):
+        self.client.post('/api/v1/kommentare/', {
+            'lead': self.lead.id,
+            'text': f'Notiz für mich @{self.admin.username}',
+        })
+        resp = self.client.get('/api/v1/benachrichtigungen/')
+        # Admin erwähnt sich selbst → keine MENTION-Benachrichtigung
+        typen = [n['typ'] for n in resp.json()['results']]
+        assert 'MENTION' not in typen
+
+    def test_kommentar_benachrichtigung_an_zugewiesenen(self):
+        """Kommentar an einem Lead → Benachrichtigung an zugewiesenen Mitarbeiter."""
+        self.lead.zugewiesen_an = self.mitarbeiter
+        self.lead.save(update_fields=['zugewiesen_an'])
+        self.client.post('/api/v1/kommentare/', {
+            'lead': self.lead.id,
+            'text': 'Neuer Fortschritt',
+        })
+        self.client.force_authenticate(user=self.mitarbeiter)
+        resp = self.client.get('/api/v1/benachrichtigungen/')
+        typen = [n['typ'] for n in resp.json()['results']]
+        assert 'KOMMENTAR' in typen
+
+    # --- Import/Export-Historie ---
+    def test_export_erstellt_log(self):
+        resp = self.client.get('/api/v1/leads/export/')
+        assert resp.status_code == 200
+        logs = self.client.get('/api/v1/import-export-logs/')
+        assert logs.json()['count'] >= 1
+        log = logs.json()['results'][0]
+        assert log['aktion'] == 'EXPORT'
+
+    def test_import_erstellt_log(self):
+        import io
+        csv_content = 'FIRMENNAME;BRANCHE;ORT;WEBSITE MODERN? (1-5);MOBIL OPTIMIERT? (1-5);KLAR VERSTÄNDLICH? (1-5)\nTest GmbH;IT;Berlin;3;3;3'
+        f = io.BytesIO(csv_content.encode('utf-8'))
+        f.name = 'test.csv'
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        upload = SimpleUploadedFile('test.csv', csv_content.encode('utf-8'), content_type='text/csv')
+        resp = self.client.post('/api/v1/leads/import-csv/', {'file': upload}, format='multipart')
+        assert resp.status_code == 201
+        logs = self.client.get('/api/v1/import-export-logs/')
+        log_entry = next(l for l in logs.json()['results'] if l['aktion'] == 'IMPORT')
+        assert log_entry['dateiname'] == 'test.csv'
+        assert log_entry['anzahl_datensaetze'] == 1
+
+    def test_import_export_log_filter(self):
+        self.client.get('/api/v1/leads/export/')
+        resp = self.client.get('/api/v1/import-export-logs/?aktion=EXPORT')
+        assert resp.json()['count'] >= 1
+        resp2 = self.client.get('/api/v1/import-export-logs/?aktion=IMPORT')
+        assert resp2.json()['count'] == 0
+
+    # --- User List ---
+    def test_user_list(self):
+        resp = self.client.get('/api/v1/auth/users/')
+        assert resp.status_code == 200
+        assert len(resp.json()) >= 4  # admin, mitarbeiter, rechercheur, manager
+
+    # --- Aufgabe-Benachrichtigung ---
+    def test_aufgabe_benachrichtigung(self):
+        self.client.post('/api/v1/aufgaben/', {
+            'lead': self.lead.id,
+            'titel': 'Bitte erledigen',
+            'zugewiesen_an': self.mitarbeiter.id,
+        })
+        self.client.force_authenticate(user=self.mitarbeiter)
+        resp = self.client.get('/api/v1/benachrichtigungen/')
+        typen = [n['typ'] for n in resp.json()['results']]
+        assert 'AUFGABE' in typen

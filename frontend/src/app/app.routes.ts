@@ -21,6 +21,12 @@ export const routes: Routes = [
       import('./pages/email-vorlagen/email-vorlagen.component').then(m => m.EmailVorlagenComponent),
   },
   {
+    path: 'team',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/team-dashboard/team-dashboard.component').then(m => m.TeamDashboardComponent),
+  },
+  {
     path: 'login',
     loadComponent: () =>
       import('./pages/login/login.component').then(m => m.LoginComponent),

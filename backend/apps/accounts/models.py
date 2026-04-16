@@ -7,7 +7,9 @@ class User(AbstractUser):
 
     class Rolle(models.TextChoices):
         ADMIN = 'ADMIN', 'Administrator'
+        MANAGER = 'MANAGER', 'Manager'
         MITARBEITER = 'MITARBEITER', 'Mitarbeiter'
+        RECHERCHEUR = 'RECHERCHEUR', 'Rechercheur'
 
     rolle = models.CharField(
         max_length=20,
@@ -27,3 +29,11 @@ class User(AbstractUser):
     @property
     def ist_admin(self) -> bool:
         return self.rolle == self.Rolle.ADMIN.value or self.is_superuser
+
+    @property
+    def ist_manager(self) -> bool:
+        return self.rolle in (self.Rolle.ADMIN.value, self.Rolle.MANAGER.value) or self.is_superuser
+
+    @property
+    def ist_rechercheur(self) -> bool:
+        return self.rolle == self.Rolle.RECHERCHEUR.value

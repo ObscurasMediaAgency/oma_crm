@@ -1,22 +1,52 @@
 import csv
 import io
 import logging
+import re
 from datetime import date
 
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters, status, viewsets
+from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Aktivitaet, Aufgabe, EmailVorlage, Kommentar, Lead, Wiedervorlage
+from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
 from .serializers import (
-    AktivitaetSerializer, AufgabeSerializer, EmailVorlageSerializer,
+    AktivitaetSerializer, AufgabeSerializer, BenachrichtigungSerializer,
+    EmailVorlageSerializer, ImportExportLogSerializer,
     KommentarSerializer, LeadListSerializer, LeadSerializer, WiedervorlageSerializer,
 )
 
 logger = logging.getLogger('apps.leads')
+
+
+class IsAdminOrManager(permissions.BasePermission):
+    """Nur Admins und Manager haben Zugriff."""
+    def has_permission(self, request, view):
+        return request.user.ist_manager
+
+
+class IsNotRechercheur(permissions.BasePermission):
+    """Rechercheure dürfen nur lesen und erstellen, nicht ändern/löschen."""
+    def has_permission(self, request, view):
+        if not request.user.ist_rechercheur:
+            return True
+        return request.method in ('GET', 'HEAD', 'OPTIONS', 'POST')
+
+
+def _notify(empfaenger, typ, titel, nachricht, lead=None):
+    """Erstellt eine In-App-Benachrichtigung."""
+    if empfaenger:
+        Benachrichtigung.objects.create(
+            empfaenger=empfaenger, typ=typ,
+            titel=titel, nachricht=nachricht, lead=lead,
+        )
+
+
+def _extract_mentions(text):
+    """Extrahiert @username aus einem Text."""
+    return re.findall(r'@(\w+)', text)
 
 
 class LeadViewSet(viewsets.ModelViewSet):
@@ -31,7 +61,8 @@ class LeadViewSet(viewsets.ModelViewSet):
     delete: DELETE /api/v1/leads/{id}/
     export: GET    /api/v1/leads/export/
     """
-    queryset = Lead.objects.select_related('erfasst_von').all()
+    queryset = Lead.objects.select_related('erfasst_von', 'zugewiesen_an').all()
+    permission_classes = [permissions.IsAuthenticated, IsNotRechercheur]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['branche', 'ort', 'potenzial', 'social_media', 'erfasst_von']
     search_fields = ['firmenname', 'branche', 'ort', 'ansprechpartner', 'email_kontakt']
@@ -63,12 +94,26 @@ class LeadViewSet(viewsets.ModelViewSet):
                 beschreibung=f'Pipeline-Stage geändert: {old_stage} → {lead.pipeline_stage}',
                 benutzer=self.request.user,
             )
+            if lead.zugewiesen_an and lead.zugewiesen_an != self.request.user:
+                _notify(
+                    lead.zugewiesen_an, Benachrichtigung.Typ.STAGE_GEAENDERT,
+                    f'Pipeline-Stage geändert: {lead.firmenname}',
+                    f'Stage geändert: {old_stage} → {lead.pipeline_stage}',
+                    lead=lead,
+                )
         if lead.zugewiesen_an_id != old_zugewiesen:
             Aktivitaet.objects.create(
                 lead=lead, typ=Aktivitaet.Typ.ZUGEWIESEN,
                 beschreibung=f'Lead zugewiesen an {lead.zugewiesen_an or "niemand"}.',
                 benutzer=self.request.user,
             )
+            if lead.zugewiesen_an and lead.zugewiesen_an != self.request.user:
+                _notify(
+                    lead.zugewiesen_an, Benachrichtigung.Typ.LEAD_ZUGEWIESEN,
+                    f'Lead zugewiesen: {lead.firmenname}',
+                    f'{self.request.user} hat dir den Lead "{lead.firmenname}" zugewiesen.',
+                    lead=lead,
+                )
 
     def perform_destroy(self, instance):
         logger.info('Lead gelöscht: id=%s firma="%s" von=%s', instance.pk, instance.firmenname, self.request.user)
@@ -89,10 +134,18 @@ class LeadViewSet(viewsets.ModelViewSet):
         writer = csv.writer(response, delimiter=';')
         writer.writerow(Lead.EXPORT_HEADERS)
 
+        count = 0
         for nr, lead in enumerate(leads, start=1):
             writer.writerow(lead.to_export_row(nr))
+            count = nr
 
-        logger.info('CSV-Export: %d Leads exportiert von=%s', leads.count(), request.user)
+        ImportExportLog.objects.create(
+            benutzer=request.user,
+            aktion=ImportExportLog.Aktion.EXPORT,
+            dateiname=filename,
+            anzahl_datensaetze=count,
+        )
+        logger.info('CSV-Export: %d Leads exportiert von=%s', count, request.user)
         return response
 
     @action(detail=False, methods=['get'], url_path='stats')
@@ -231,6 +284,14 @@ class LeadViewSet(viewsets.ModelViewSet):
                 errors.append(f'Zeile {row_num}: {str(e)[:100]}')
 
         logger.info('CSV-Import: %d erstellt, %d Fehler, von=%s', created, len(errors), request.user)
+        ImportExportLog.objects.create(
+            benutzer=request.user,
+            aktion=ImportExportLog.Aktion.IMPORT,
+            dateiname=file.name,
+            anzahl_datensaetze=created,
+            anzahl_fehler=len(errors),
+            details='; '.join(errors[:10]),
+        )
         return Response({
             'created': created,
             'errors': errors[:20],
@@ -278,6 +339,13 @@ class LeadViewSet(viewsets.ModelViewSet):
                 beschreibung=f'Lead zugewiesen an {user}.',
                 benutzer=request.user,
             )
+            if user != request.user:
+                _notify(
+                    user, Benachrichtigung.Typ.LEAD_ZUGEWIESEN,
+                    f'Lead zugewiesen: {lead.firmenname}',
+                    f'{request.user} hat dir den Lead "{lead.firmenname}" zugewiesen.',
+                    lead=lead,
+                )
             logger.info('Lead zugewiesen: lead=%s an=%s von=%s', lead.pk, user, request.user)
         else:
             lead.zugewiesen_an = None
@@ -299,12 +367,27 @@ class LeadViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='pipeline-summary')
     def pipeline_summary(self, request):
         """Zusammenfassung: Wie viele Leads pro Pipeline-Stage."""
-        from django.db.models import Count
         stages = Lead.objects.values('pipeline_stage').annotate(count=Count('id'))
         result = {s.value: 0 for s in Lead.PipelineStage}
         for entry in stages:
             result[entry['pipeline_stage']] = entry['count']
         return Response(result)
+
+    @action(detail=False, methods=['get'], url_path='team-stats')
+    def team_stats(self, request):
+        """Team-Dashboard: Performance pro Mitarbeiter."""
+        from apps.accounts.models import User
+        users = User.objects.filter(is_active=True).annotate(
+            erfasste_leads=Count('leads'),
+            zugewiesene_leads_count=Count('zugewiesene_leads'),
+            gewonnene_leads=Count(
+                'leads', filter=Q(leads__pipeline_stage=Lead.PipelineStage.GEWONNEN)
+            ),
+        ).values(
+            'id', 'username', 'first_name', 'last_name', 'rolle',
+            'erfasste_leads', 'zugewiesene_leads_count', 'gewonnene_leads',
+        )
+        return Response(list(users))
 
     @action(detail=True, methods=['post'], url_path='render-email')
     def render_email(self, request, pk=None):
@@ -349,6 +432,27 @@ class KommentarViewSet(viewsets.ModelViewSet):
             beschreibung=f'Kommentar hinzugefügt: "{kommentar.text[:80]}"',
             benutzer=self.request.user,
         )
+        # Benachrichtigung an zugewiesenen Mitarbeiter
+        lead = kommentar.lead
+        if lead.zugewiesen_an and lead.zugewiesen_an != self.request.user:
+            _notify(
+                lead.zugewiesen_an, Benachrichtigung.Typ.KOMMENTAR,
+                f'Neuer Kommentar: {lead.firmenname}',
+                f'{self.request.user}: "{kommentar.text[:100]}"',
+                lead=lead,
+            )
+        # @mentions
+        from apps.accounts.models import User
+        mentions = _extract_mentions(kommentar.text)
+        if mentions:
+            mentioned_users = User.objects.filter(username__in=mentions).exclude(pk=self.request.user.pk)
+            for u in mentioned_users:
+                _notify(
+                    u, Benachrichtigung.Typ.MENTION,
+                    f'Erwähnung in Kommentar: {lead.firmenname}',
+                    f'{self.request.user} hat dich erwähnt: "{kommentar.text[:100]}"',
+                    lead=lead,
+                )
 
 
 class AufgabeViewSet(viewsets.ModelViewSet):
@@ -376,6 +480,13 @@ class AufgabeViewSet(viewsets.ModelViewSet):
             beschreibung=f'Aufgabe erstellt: "{aufgabe.titel}"',
             benutzer=self.request.user,
         )
+        if aufgabe.zugewiesen_an and aufgabe.zugewiesen_an != self.request.user:
+            _notify(
+                aufgabe.zugewiesen_an, Benachrichtigung.Typ.AUFGABE,
+                f'Neue Aufgabe: {aufgabe.titel}',
+                f'{self.request.user} hat dir eine Aufgabe für "{aufgabe.lead.firmenname}" zugewiesen.',
+                lead=aufgabe.lead,
+            )
 
 
 class EmailVorlageViewSet(viewsets.ModelViewSet):
@@ -421,3 +532,41 @@ class WiedervorlageViewSet(viewsets.ModelViewSet):
             beschreibung=f'Wiedervorlage am {wv.datum} erstellt.',
             benutzer=self.request.user,
         )
+
+
+class BenachrichtigungViewSet(viewsets.ModelViewSet):
+    """In-App-Benachrichtigungen für den aktuellen Benutzer."""
+    serializer_class = BenachrichtigungSerializer
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        return Benachrichtigung.objects.filter(empfaenger=self.request.user)
+
+    @action(detail=False, methods=['get'], url_path='ungelesen')
+    def ungelesen(self, request):
+        """Anzahl ungelesener Benachrichtigungen."""
+        count = Benachrichtigung.objects.filter(
+            empfaenger=request.user, gelesen=False,
+        ).count()
+        return Response({'count': count})
+
+    @action(detail=False, methods=['post'], url_path='alle-gelesen')
+    def alle_gelesen(self, request):
+        """Alle Benachrichtigungen als gelesen markieren."""
+        updated = Benachrichtigung.objects.filter(
+            empfaenger=request.user, gelesen=False,
+        ).update(gelesen=True)
+        return Response({'updated': updated})
+
+
+class ImportExportLogViewSet(viewsets.ReadOnlyModelViewSet):
+    """Protokoll aller Import/Export-Vorgänge (nur lesen)."""
+    serializer_class = ImportExportLogSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        qs = ImportExportLog.objects.select_related('benutzer').all()
+        aktion = self.request.query_params.get('aktion')
+        if aktion:
+            qs = qs.filter(aktion=aktion.upper())
+        return qs

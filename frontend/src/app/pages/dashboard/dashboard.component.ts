@@ -25,6 +25,7 @@ import { Lead, LeadStats } from '../../models/interfaces';
 import { LeadFormDialogComponent } from '../../components/lead-form-dialog/lead-form-dialog.component';
 import { CsvImportDialogComponent } from '../../components/csv-import-dialog/csv-import-dialog.component';
 import { LeadDetailDialogComponent } from '../../components/lead-detail-dialog/lead-detail-dialog.component';
+import { NotificationBellComponent } from '../../components/notification-bell/notification-bell.component';
 import { ThemeService } from '../../services/theme.service';
 
 @Component({
@@ -37,6 +38,7 @@ import { ThemeService } from '../../services/theme.service';
     MatIconModule, MatCardModule, MatChipsModule,
     MatTooltipModule, MatDialogModule, MatSnackBarModule,
     MatCheckboxModule, MatMenuModule, MatSelectModule, MatBadgeModule,
+    NotificationBellComponent,
   ],
   template: `
     <div class="dashboard">
@@ -54,6 +56,9 @@ import { ThemeService } from '../../services/theme.service';
           <button mat-stroked-button (click)="router.navigate(['/email-vorlagen'])">
             <mat-icon>email</mat-icon> E-Mail-Vorlagen
           </button>
+          <button mat-stroked-button (click)="router.navigate(['/team'])">
+            <mat-icon>groups</mat-icon> Team
+          </button>
           <button mat-stroked-button (click)="openImportDialog()">
             <mat-icon>upload_file</mat-icon> CSV Import
           </button>
@@ -63,6 +68,7 @@ import { ThemeService } from '../../services/theme.service';
           <button mat-icon-button (click)="themeService.toggleDarkMode()" [matTooltip]="themeService.isDark() ? 'Helles Design' : 'Dunkles Design'">
             <mat-icon>{{ themeService.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
           </button>
+          <app-notification-bell></app-notification-bell>
           <button mat-icon-button (click)="auth.logout()" matTooltip="Abmelden">
             <mat-icon>logout</mat-icon>
           </button>

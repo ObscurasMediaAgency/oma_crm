@@ -71,15 +71,15 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 
 ---
 
-## 👥 Phase 4 — Team & Zusammenarbeit (Q2 2027)
+## ✅ Phase 4 — Team & Zusammenarbeit (abgeschlossen)
 
 > *Gemeinsam stärker.*
 
-- [ ] **Team-Dashboard** — Performance pro Mitarbeiter (erfasste Leads, Conversion)
-- [ ] **Rollen-Erweiterung** — Rechercheur (nur Erfassung), Manager (Reports), Admin (alles)
-- [ ] **Benachrichtigungen** — In-App Notifications bei Änderungen an eigenen Leads
-- [ ] **Kommentar-Mentions** — @user in Kommentaren taggen
-- [ ] **Import/Export-Historie** — Wer hat wann was importiert/exportiert
+- [x] **Team-Dashboard** — Performance pro Mitarbeiter (erfasste Leads, Conversion)
+- [x] **Rollen-Erweiterung** — Rechercheur (nur Erfassung), Manager (Reports), Admin (alles)
+- [x] **Benachrichtigungen** — In-App Notifications bei Änderungen an eigenen Leads
+- [x] **Kommentar-Mentions** — @user in Kommentaren taggen
+- [x] **Import/Export-Historie** — Wer hat wann was importiert/exportiert
 - [ ] **SSO-Integration** — Login via Microsoft 365 / Google Workspace
 
 ---

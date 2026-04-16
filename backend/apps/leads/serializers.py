@@ -3,7 +3,7 @@ import re
 from django.core.validators import validate_email
 from rest_framework import serializers
 
-from .models import Aktivitaet, Aufgabe, EmailVorlage, Kommentar, Lead, Wiedervorlage
+from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
 
 
 class KommentarSerializer(serializers.ModelSerializer):
@@ -186,4 +186,26 @@ class WiedervorlageSerializer(serializers.ModelSerializer):
     def get_erstellt_von_name(self, obj):
         if obj.erstellt_von:
             return obj.erstellt_von.get_full_name() or obj.erstellt_von.username
+        return None
+
+
+class BenachrichtigungSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Benachrichtigung
+        fields = ['id', 'empfaenger', 'typ', 'titel', 'nachricht', 'lead', 'gelesen', 'erstellt_am']
+        read_only_fields = ['empfaenger', 'erstellt_am']
+
+
+class ImportExportLogSerializer(serializers.ModelSerializer):
+    benutzer_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ImportExportLog
+        fields = ['id', 'benutzer', 'benutzer_name', 'aktion', 'dateiname',
+                  'anzahl_datensaetze', 'anzahl_fehler', 'details', 'erstellt_am']
+        read_only_fields = ['benutzer', 'erstellt_am']
+
+    def get_benutzer_name(self, obj):
+        if obj.benutzer:
+            return obj.benutzer.get_full_name() or obj.benutzer.username
         return None

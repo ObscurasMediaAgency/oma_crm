@@ -75,7 +75,43 @@ export interface User {
   email: string;
   first_name: string;
   last_name: string;
-  rolle: 'ADMIN' | 'MITARBEITER';
+  rolle: 'ADMIN' | 'MANAGER' | 'MITARBEITER' | 'RECHERCHEUR';
+}
+
+export type BenachrichtigungTyp = 'LEAD_ZUGEWIESEN' | 'KOMMENTAR' | 'MENTION' | 'STAGE_GEAENDERT' | 'AUFGABE' | 'WIEDERVORLAGE';
+
+export interface Benachrichtigung {
+  id: number;
+  empfaenger: number;
+  typ: BenachrichtigungTyp;
+  titel: string;
+  nachricht: string;
+  lead: number | null;
+  gelesen: boolean;
+  erstellt_am: string;
+}
+
+export interface ImportExportLog {
+  id: number;
+  benutzer: number;
+  benutzer_name: string;
+  aktion: 'IMPORT' | 'EXPORT';
+  dateiname: string;
+  anzahl_datensaetze: number;
+  anzahl_fehler: number;
+  details: string;
+  erstellt_am: string;
+}
+
+export interface TeamMemberStats {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  rolle: string;
+  erfasste_leads: number;
+  zugewiesene_leads_count: number;
+  gewonnene_leads: number;
 }
 
 export interface AuthResponse {

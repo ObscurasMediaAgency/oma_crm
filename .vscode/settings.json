@@ -1,0 +1,25 @@
+{
+    "python.defaultInterpreterPath": "./backend/.venv/bin/python",
+    "python.analysis.typeCheckingMode": "basic",
+    "python.analysis.extraPaths": [
+        "./backend",
+        "./backend/.venv/lib/python3.12/site-packages"
+    ],
+    "python.analysis.diagnosticSeverityOverrides": {
+        "reportMissingModuleSource": "none",
+        "reportMissingImports": "warning",
+        "reportUnknownMemberType": "none",
+        "reportUnknownParameterType": "none",
+        "reportUnknownArgumentType": "none",
+        "reportUnknownVariableType": "none",
+        "reportMissingTypeStubs": "none",
+        "reportGeneralTypeIssues": "none",
+        "reportIndexIssue": "none",
+        "reportAttributeAccessIssue": "none",
+        "reportOperatorIssue": "none",
+        "reportReturnType": "none",
+        "reportArgumentType": "none",
+        "reportCallIssue": "none",
+        "reportAssignmentType": "none"
+    }
+}

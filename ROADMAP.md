@@ -1,0 +1,159 @@
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-In%20Development-blue?style=for-the-badge" />
+</p>
+
+# 🗺 OMA CRM — Roadmap
+
+> Von der Lead-Tabelle zum vollständigen Akquise-System.
+
+Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadmap ist in Phasen unterteilt — jede Phase baut auf der vorherigen auf und ist für sich genommen ein funktionsfähiger Meilenstein.
+
+---
+
+## ✅ Phase 0 — Foundation (abgeschlossen)
+
+> *Das Fundament steht.*
+
+- [x] Django Backend mit DRF API
+- [x] Angular Frontend mit Material UI
+- [x] Lead-Model mit 3-Kriterien-Scoring (1–5)
+- [x] Automatische Potenzial-Berechnung (HOCH / MITTEL / NIEDRIG)
+- [x] Token-basierte Authentifizierung
+- [x] Rollen: Admin / Mitarbeiter
+- [x] CSV-Export (Semikolon, BOM, UPPERCASE-Header)
+- [x] Dashboard mit Statistiken, Suche, Filter
+- [x] Docker Compose Setup (Backend, Frontend, DB, Nginx)
+- [x] Backend-Testsuite (31 Tests, pytest + factory-boy)
+- [x] Pylance/Type-Checking konfiguriert (0 Errors)
+
+---
+
+## 🔜 Phase 1 — Datenqualität & UX (Q3 2026)
+
+> *Aus Daten werden Entscheidungen.*
+
+- [ ] **Duplikat-Erkennung** — Warnung bei ähnlichen Firmennamen / Domains
+- [ ] **Bulk-Import** — CSV/Excel-Upload für bestehende Lead-Listen
+- [ ] **Bulk-Aktionen** — Mehrere Leads gleichzeitig bearbeiten / löschen
+- [ ] **Kommentar-Funktion** — Notizen und Verlauf pro Lead
+- [ ] **Validierungs-Verbesserung** — E-Mail-Format, URL-Prüfung, PLZ
+- [ ] **Pagination-Optionen** — 25 / 50 / 100 Leads pro Seite
+- [ ] **Frontend-Testsuite** — Karma/Jest für Components & Services
+- [ ] **Dark Mode** — Angular Material Theming
+
+---
+
+## 📊 Phase 2 — Analytics & Reporting (Q4 2026)
+
+> *Das große Bild sehen.*
+
+- [ ] **Dashboard-Charts** — Score-Verteilung, Potenzial-Pie-Chart, Trends über Zeit
+- [ ] **Branchen-Analyse** — Durchschnittliche Scores pro Branche
+- [ ] **Regional-Heatmap** — Leads nach PLZ / Stadt auf einer Karte
+- [ ] **Erweiterte Filter** — Datum-Range, Score-Range, Kombinationsfilter
+- [ ] **Gespeicherte Filter** — Eigene Filter-Presets pro User
+- [ ] **PDF-Export** — Einzelne Lead-Reports als PDF
+- [ ] **Scheduled Reports** — Wöchentliche Zusammenfassungen per E-Mail
+
+---
+
+## 🔄 Phase 3 — Workflow & Akquise-Pipeline (Q1 2027)
+
+> *Vom Lead zum Kunden.*
+
+- [ ] **Pipeline-Stages** — `Recherchiert → Kontaktiert → Termin → Angebot → Gewonnen / Verloren`
+- [ ] **Drag & Drop Board** — Kanban-Ansicht für die Pipeline
+- [ ] **Aufgaben-System** — Todos pro Lead mit Deadlines und Zuweisungen
+- [ ] **E-Mail-Vorlagen** — Erst-Kontakt-Templates mit Platzhaltern
+- [ ] **Aktivitäten-Log** — Wer hat was wann getan (Audit Trail)
+- [ ] **Wiedervorlage-System** — Automatische Erinnerungen für Follow-ups
+- [ ] **Lead-Zuweisung** — Leads bestimmten Mitarbeitern zuweisen
+
+---
+
+## 👥 Phase 4 — Team & Zusammenarbeit (Q2 2027)
+
+> *Gemeinsam stärker.*
+
+- [ ] **Team-Dashboard** — Performance pro Mitarbeiter (erfasste Leads, Conversion)
+- [ ] **Rollen-Erweiterung** — Rechercheur (nur Erfassung), Manager (Reports), Admin (alles)
+- [ ] **Benachrichtigungen** — In-App Notifications bei Änderungen an eigenen Leads
+- [ ] **Kommentar-Mentions** — @user in Kommentaren taggen
+- [ ] **Import/Export-Historie** — Wer hat wann was importiert/exportiert
+- [ ] **SSO-Integration** — Login via Microsoft 365 / Google Workspace
+
+---
+
+## 🔌 Phase 5 — Integrationen (Q3 2027)
+
+> *Das CRM als Zentrale.*
+
+- [ ] **Website-Scanner** — Automatische Bewertung per URL (Lighthouse-Score, Mobile-Check, SSL)
+- [ ] **Google Maps API** — Adress-Validierung, Entfernungsberechnung
+- [ ] **Handelsregister-API** — Firmendaten automatisch anreichern
+- [ ] **E-Mail-Integration** — Gesendete Mails direkt am Lead tracken
+- [ ] **Kalender-Sync** — Termine mit Google Calendar / Outlook synchronisieren
+- [ ] **Webhook-System** — Events an externe Systeme pushen
+- [ ] **REST API v2** — OpenAPI 3.0 Dokumentation, Rate Limiting, API Keys
+
+---
+
+## 🏗 Phase 6 — Enterprise & Skalierung (Q4 2027)
+
+> *Bereit für Wachstum.*
+
+- [ ] **Multi-Tenancy** — Mehrere Mandanten / Kunden-Instanzen
+- [ ] **Kubernetes Deployment** — Helm Charts, Horizontal Pod Autoscaling
+- [ ] **Redis Caching** — Dashboard-Stats, Session-Store
+- [ ] **Celery Task Queue** — Async Exports, Bulk-Operations, Scheduled Jobs
+- [ ] **S3/MinIO Storage** — Datei-Uploads pro Lead (Angebote, Verträge)
+- [ ] **Monitoring** — Prometheus + Grafana, Sentry Error Tracking
+- [ ] **CI/CD Pipeline** — GitHub Actions: Lint → Test → Build → Deploy
+- [ ] **Backup-Automatisierung** — Tägliche DB-Backups mit Retention Policy
+
+---
+
+## 💡 Ideen-Backlog (ungeplant)
+
+> *Vielleicht. Irgendwann. Wenn die Zeit reif ist.*
+
+- [ ] KI-gestütztes Scoring — Automatische Website-Analyse per LLM
+- [ ] Chatbot-Integration — Leads per Messenger/WhatsApp erfassen
+- [ ] Mobile App — React Native / Flutter für Außendienst
+- [ ] Gamification — Punkte & Badges für erfasste Leads
+- [ ] Branchen-Benchmarks — Vergleich mit Industrie-Durchschnitt
+- [ ] White-Label — CRM für andere Agenturen anbieten
+- [ ] Offline-Modus — PWA mit Service Workers
+
+---
+
+## 📐 Versions-Konventionen
+
+| Version | Bedeutung |
+|---|---|
+| `0.x` | Phase 0 — MVP, aktive Entwicklung |
+| `1.0` | Phase 1 abgeschlossen — Produktions-ready |
+| `2.0` | Phase 3 abgeschlossen — Vollständige Akquise-Pipeline |
+| `3.0` | Phase 5+ — Enterprise-Features |
+
+---
+
+## 🎯 Priorisierung
+
+Neue Features werden nach dem **ICE-Score** bewertet:
+
+- **I**mpact — Wie stark profitieren die Nutzer?
+- **C**onfidence — Wie sicher sind wir, dass es funktioniert?
+- **E**ase — Wie schnell ist es umsetzbar?
+
+```
+ICE = (Impact + Confidence + Ease) / 3
+```
+
+Features mit dem höchsten ICE-Score werden zuerst umgesetzt.
+
+---
+
+<p align="center">
+  <sub>Letzte Aktualisierung: April 2026 — OMA Business</sub>
+</p>

@@ -1,0 +1,8 @@
+[tool.pyright]
+pythonVersion = "3.12"
+pythonPlatform = "Linux"
+typeCheckingMode = "basic"
+extraPaths = ["./backend"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings"

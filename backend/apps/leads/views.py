@@ -1,4 +1,5 @@
 import csv
+import logging
 from datetime import date
 
 from django.http import HttpResponse
@@ -9,6 +10,8 @@ from rest_framework.response import Response
 
 from .models import Lead
 from .serializers import LeadListSerializer, LeadSerializer
+
+logger = logging.getLogger('apps.leads')
 
 
 class LeadViewSet(viewsets.ModelViewSet):
@@ -36,7 +39,16 @@ class LeadViewSet(viewsets.ModelViewSet):
         return LeadSerializer
 
     def perform_create(self, serializer):
-        serializer.save(erfasst_von=self.request.user)
+        lead = serializer.save(erfasst_von=self.request.user)
+        logger.info('Lead erstellt: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
+
+    def perform_update(self, serializer):
+        lead = serializer.save()
+        logger.info('Lead aktualisiert: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
+
+    def perform_destroy(self, instance):
+        logger.info('Lead gelöscht: id=%s firma="%s" von=%s', instance.pk, instance.firmenname, self.request.user)
+        super().perform_destroy(instance)
 
     @action(detail=False, methods=['get'], url_path='export')
     def export_csv(self, request):
@@ -56,6 +68,7 @@ class LeadViewSet(viewsets.ModelViewSet):
         for nr, lead in enumerate(leads, start=1):
             writer.writerow(lead.to_export_row(nr))
 
+        logger.info('CSV-Export: %d Leads exportiert von=%s', leads.count(), request.user)
         return response
 
     @action(detail=False, methods=['get'], url_path='stats')

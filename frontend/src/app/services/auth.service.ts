@@ -5,13 +5,14 @@ import { tap } from 'rxjs/operators';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthResponse, User } from '../models/interfaces';
+import { LoggingService } from './logging.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly apiUrl = `${environment.apiUrl}/auth`;
   currentUser = signal<User | null>(null);
 
-  constructor(private http: HttpClient, private router: Router) {
+  constructor(private http: HttpClient, private router: Router, private logger: LoggingService) {
     this.loadUser();
   }
 
@@ -24,10 +25,12 @@ export class AuthService {
   }
 
   login(username: string, password: string): Observable<AuthResponse> {
+    this.logger.info(`Login-Versuch: user=${username}`);
     return this.http.post<AuthResponse>(`${this.apiUrl}/login/`, { username, password }).pipe(
       tap(res => {
         localStorage.setItem('token', res.token);
         this.currentUser.set(res.user);
+        this.logger.info(`Login erfolgreich: user=${res.user.username} rolle=${res.user.rolle}`);
       })
     );
   }
@@ -42,6 +45,7 @@ export class AuthService {
   }
 
   logout(): void {
+    this.logger.info(`Logout: user=${this.currentUser()?.username}`);
     this.http.post(`${this.apiUrl}/logout/`, {}).subscribe();
     localStorage.removeItem('token');
     this.currentUser.set(null);

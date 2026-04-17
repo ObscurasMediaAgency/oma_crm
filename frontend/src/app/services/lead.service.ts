@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { BulkResult, DuplicateResult, ImportResult, Kommentar, Lead, LeadStats, PaginatedResponse, PipelineSummary, Aktivitaet, RenderedEmail } from '../models/interfaces';
+import { BulkResult, DuplicateResult, ImportResult, Kommentar, Lead, LeadStats, PaginatedResponse, PipelineSummary, Aktivitaet, RenderedEmail, ScoreVerteilung, TrendPunkt, BranchenAnalyse, RegionalDaten, ConversionStufe, GespeicherterFilter } from '../models/interfaces';
 import { LoggingService } from './logging.service';
 
 @Injectable({ providedIn: 'root' })
@@ -129,5 +129,47 @@ export class LeadService {
 
   renderEmail(leadId: number, vorlageId: number): Observable<RenderedEmail> {
     return this.http.post<RenderedEmail>(`${this.apiUrl}/${leadId}/render-email/`, { vorlage_id: vorlageId });
+  }
+
+  // --- Phase 2: Analytics & Reporting ---
+
+  getScoreVerteilung(): Observable<ScoreVerteilung[]> {
+    return this.http.get<ScoreVerteilung[]>(`${this.apiUrl}/analytics/score-verteilung/`);
+  }
+
+  getTrends(): Observable<TrendPunkt[]> {
+    return this.http.get<TrendPunkt[]>(`${this.apiUrl}/analytics/trends/`);
+  }
+
+  getBranchenAnalyse(): Observable<BranchenAnalyse[]> {
+    return this.http.get<BranchenAnalyse[]>(`${this.apiUrl}/analytics/branchen/`);
+  }
+
+  getRegionalDaten(): Observable<RegionalDaten[]> {
+    return this.http.get<RegionalDaten[]>(`${this.apiUrl}/analytics/regional/`);
+  }
+
+  getConversionFunnel(): Observable<ConversionStufe[]> {
+    return this.http.get<ConversionStufe[]>(`${this.apiUrl}/analytics/conversion/`);
+  }
+
+  exportPdf(): void {
+    this.logger.info('PDF-Export gestartet');
+    window.open(`${this.apiUrl}/export-pdf/`, '_blank');
+  }
+
+  // Gespeicherte Filter
+  private readonly filterUrl = `${environment.apiUrl}/gespeicherte-filter`;
+
+  getGespeicherteFilter(): Observable<GespeicherterFilter[]> {
+    return this.http.get<GespeicherterFilter[]>(`${this.filterUrl}/`);
+  }
+
+  saveFilter(filter: Partial<GespeicherterFilter>): Observable<GespeicherterFilter> {
+    return this.http.post<GespeicherterFilter>(`${this.filterUrl}/`, filter);
+  }
+
+  deleteFilter(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.filterUrl}/${id}/`);
   }
 }

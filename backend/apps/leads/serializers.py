@@ -6,6 +6,7 @@ from rest_framework import serializers
 from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
 from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
 from .models import LeadDatei
+from .models import GespeicherterFilter
 
 
 class KommentarSerializer(serializers.ModelSerializer):
@@ -292,3 +293,10 @@ class LeadDateiSerializer(serializers.ModelSerializer):
                 return request.build_absolute_uri(obj.datei.url)
             return obj.datei.url
         return None
+
+
+class GespeicherterFilterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GespeicherterFilter
+        fields = ['id', 'name', 'filter_config', 'erstellt_am', 'aktualisiert_am']
+        read_only_fields = ['erstellt_am', 'aktualisiert_am']

@@ -568,3 +568,28 @@ class LeadDatei(models.Model):
 
     def __str__(self):
         return f'{self.name} ({self.get_kategorie_display()})'
+
+
+class GespeicherterFilter(models.Model):
+    """Gespeicherte Filter-Presets pro User."""
+
+    name = models.CharField(max_length=100)
+    benutzer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='gespeicherte_filter',
+    )
+    filter_config = models.JSONField(
+        help_text='JSON mit Filter-Parametern (z.B. {"potenzial": "HOCH", "branche": "IT"})',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+    aktualisiert_am = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'Gespeicherter Filter'
+        verbose_name_plural = 'Gespeicherte Filter'
+        unique_together = ['benutzer', 'name']
+
+    def __str__(self):
+        return f'{self.name} ({self.benutzer})'

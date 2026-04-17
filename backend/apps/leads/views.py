@@ -2,9 +2,9 @@ import csv
 import io
 import logging
 import re
-from datetime import date
+from datetime import date, timedelta
 
-from django.db.models import Count, Q
+from django.db.models import Avg, Count, Q
 from django.http import HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, permissions, status, viewsets
@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportExportLog, Kommentar, Lead, Wiedervorlage
 from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
 from .models import LeadDatei
+from .models import GespeicherterFilter
 from .serializers import (
     AktivitaetSerializer, AufgabeSerializer, BenachrichtigungSerializer,
     EmailVorlageSerializer, ImportExportLogSerializer,
@@ -21,6 +22,7 @@ from .serializers import (
     WebsiteAnalyseSerializer, EmailNachrichtSerializer,
     WebhookSerializer, WebhookLogSerializer, ApiKeySerializer,
     LeadDateiSerializer,
+    GespeicherterFilterSerializer,
 )
 
 logger = logging.getLogger('apps.leads')
@@ -99,8 +101,9 @@ class LeadViewSet(viewsets.ModelViewSet):
         })
 
     def perform_update(self, serializer):
-        old_stage = serializer.instance.pipeline_stage
-        old_zugewiesen = serializer.instance.zugewiesen_an_id
+        instance = serializer.instance
+        old_stage = instance.pipeline_stage if instance else None
+        old_zugewiesen = instance.zugewiesen_an_id if instance else None
         lead = serializer.save()
         logger.info('Lead aktualisiert: id=%s firma="%s" von=%s', lead.pk, lead.firmenname, self.request.user)
         self._invalidate_stats_cache()
@@ -424,6 +427,190 @@ class LeadViewSet(viewsets.ModelViewSet):
             data = list(users)
             cache.set(cache_key, data, 120)
         return Response(data)
+
+    # ===== Phase 2: Analytics-Endpoints =====
+
+    @action(detail=False, methods=['get'], url_path='analytics/score-verteilung')
+    def score_verteilung(self, request):
+        """Score-Verteilung: Wie viele Leads pro Score-Bereich (1-5)."""
+        from django.core.cache import cache
+        cache_key = 'analytics_score_verteilung'
+        data = cache.get(cache_key)
+        if data is None:
+            qs = Lead.objects.all()
+            buckets = []
+            for low, high, label in [(1, 1.99, '1.0-1.9'), (2, 2.99, '2.0-2.9'), (3, 3.99, '3.0-3.9'), (4, 5, '4.0-5.0')]:
+                buckets.append({
+                    'range': label,
+                    'count': qs.filter(gesamt_score__gte=low, gesamt_score__lte=high).count(),
+                })
+            data = buckets
+            cache.set(cache_key, data, 120)
+        return Response(data)
+
+    @action(detail=False, methods=['get'], url_path='analytics/trends')
+    def trends(self, request):
+        """Leads-Trends über Zeit: Anzahl Leads pro Monat (letzte 12 Monate)."""
+        from django.core.cache import cache
+        from django.db.models.functions import TruncMonth
+        cache_key = 'analytics_trends'
+        data = cache.get(cache_key)
+        if data is None:
+            start = date.today() - timedelta(days=365)
+            monthly = (
+                Lead.objects.filter(datum__gte=start)
+                .annotate(monat=TruncMonth('datum'))
+                .values('monat')
+                .annotate(anzahl=Count('id'))
+                .order_by('monat')
+            )
+            data = [
+                {'monat': entry['monat'].strftime('%Y-%m'), 'count': entry['anzahl']}
+                for entry in monthly
+            ]
+            cache.set(cache_key, data, 300)
+        return Response(data)
+
+    @action(detail=False, methods=['get'], url_path='analytics/branchen')
+    def branchen_analyse(self, request):
+        """Branchen-Analyse: Durchschnittliche Scores und Anzahl pro Branche."""
+        from django.core.cache import cache
+        cache_key = 'analytics_branchen'
+        data = cache.get(cache_key)
+        if data is None:
+            branchen = (
+                Lead.objects.exclude(branche='')
+                .values('branche')
+                .annotate(
+                    anzahl=Count('id'),
+                    avg_score=Avg('gesamt_score'),
+                    potenzial_hoch=Count('id', filter=Q(potenzial=Lead.Potenzial.HOCH)),
+                    potenzial_mittel=Count('id', filter=Q(potenzial=Lead.Potenzial.MITTEL)),
+                    potenzial_niedrig=Count('id', filter=Q(potenzial=Lead.Potenzial.NIEDRIG)),
+                )
+                .order_by('-anzahl')
+            )
+            data = [
+                {
+                    'branche': b['branche'],
+                    'count': b['anzahl'],
+                    'avg_score': round(float(b['avg_score'] or 0), 2),
+                    'potenzial': {
+                        'hoch': b['potenzial_hoch'],
+                        'mittel': b['potenzial_mittel'],
+                        'niedrig': b['potenzial_niedrig'],
+                    },
+                }
+                for b in branchen
+            ]
+            cache.set(cache_key, data, 300)
+        return Response(data)
+
+    @action(detail=False, methods=['get'], url_path='analytics/regional')
+    def regional(self, request):
+        """Regional-Analyse: Leads pro Stadt/Ort mit Avg-Score."""
+        from django.core.cache import cache
+        cache_key = 'analytics_regional'
+        data = cache.get(cache_key)
+        if data is None:
+            orte = (
+                Lead.objects.exclude(ort='')
+                .values('ort')
+                .annotate(
+                    anzahl=Count('id'),
+                    avg_score=Avg('gesamt_score'),
+                )
+                .order_by('-anzahl')[:50]
+            )
+            data = [
+                {
+                    'ort': o['ort'],
+                    'count': o['anzahl'],
+                    'avg_score': round(float(o['avg_score'] or 0), 2),
+                }
+                for o in orte
+            ]
+            cache.set(cache_key, data, 300)
+        return Response(data)
+
+    @action(detail=False, methods=['get'], url_path='analytics/conversion')
+    def conversion(self, request):
+        """Conversion-Funnel: Pipeline-Stage-Verlauf als Funnel-Daten."""
+        from django.core.cache import cache
+        cache_key = 'analytics_conversion'
+        data = cache.get(cache_key)
+        if data is None:
+            total = Lead.objects.count()
+            stages_order = [
+                Lead.PipelineStage.RECHERCHIERT,
+                Lead.PipelineStage.KONTAKTIERT,
+                Lead.PipelineStage.TERMIN,
+                Lead.PipelineStage.ANGEBOT,
+                Lead.PipelineStage.GEWONNEN,
+            ]
+            # Kumulative Berechnung: jede Stage enthält auch alle "weiter fortgeschrittenen"
+            data = []
+            for i, stage in enumerate(stages_order):
+                following_stages = stages_order[i:]
+                count = Lead.objects.filter(pipeline_stage__in=[s.value for s in following_stages]).count()
+                data.append({
+                    'stage': stage.label,
+                    'count': count,
+                    'prozent': round(count / total * 100, 1) if total else 0,
+                })
+            cache.set(cache_key, data, 120)
+        return Response(data)
+
+    @action(detail=False, methods=['get'], url_path='export-pdf')
+    def export_pdf(self, request):
+        """Exportiert die aktuelle Lead-Liste als PDF."""
+        import io
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib.styles import getSampleStyleSheet
+
+        qs = self.filter_queryset(self.get_queryset())[:500]
+
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=15*mm, rightMargin=15*mm)
+        styles = getSampleStyleSheet()
+        elements = []
+
+        elements.append(Paragraph('Lead-Export', styles['Title']))
+        elements.append(Spacer(1, 6*mm))
+
+        header = ['Firma', 'Ort', 'Branche', 'Score', 'Potenzial', 'Pipeline']
+        rows = [header]
+        for lead in qs:
+            rows.append([
+                str(lead.firmenname)[:40],
+                str(lead.ort or '')[:25],
+                str(lead.branche or '')[:25],
+                str(lead.gesamt_score or ''),
+                str(lead.get_potenzial_display() if lead.potenzial else ''),
+                str(lead.get_pipeline_stage_display() if lead.pipeline_stage else ''),
+            ])
+
+        table = Table(rows, repeatRows=1)
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1976d2')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTSIZE', (0, 0), (-1, 0), 10),
+            ('FONTSIZE', (0, 1), (-1, -1), 8),
+            ('ALIGN', (4, 0), (4, -1), 'CENTER'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f5f5f5')]),
+        ]))
+        elements.append(table)
+        doc.build(elements)
+
+        buf.seek(0)
+        from django.http import HttpResponse as DjangoHttpResponse
+        response = DjangoHttpResponse(buf.read(), content_type='application/pdf')
+        response['Content-Disposition'] = 'attachment; filename="leads_export.pdf"'
+        return response
 
     @action(detail=True, methods=['post'], url_path='render-email')
     def render_email(self, request, pk=None):
@@ -804,3 +991,15 @@ class LeadDateiViewSet(viewsets.ModelViewSet):
             beschreibung=f'Datei hochgeladen: {instance.name} ({instance.get_kategorie_display()})',
             benutzer=self.request.user,
         )
+
+
+class GespeicherterFilterViewSet(viewsets.ModelViewSet):
+    """CRUD für gespeicherte Filter-Presets pro User."""
+    serializer_class = GespeicherterFilterSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return GespeicherterFilter.objects.filter(benutzer=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(benutzer=self.request.user)

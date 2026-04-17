@@ -246,3 +246,42 @@ export interface ApiKey {
   letzter_zugriff: string | null;
   erstellt_am: string;
 }
+
+// --- Phase 2: Analytics & Reporting ---
+
+export interface ScoreVerteilung {
+  range: string;
+  count: number;
+}
+
+export interface TrendPunkt {
+  monat: string;
+  count: number;
+}
+
+export interface BranchenAnalyse {
+  branche: string;
+  count: number;
+  avg_score: number;
+  potenzial: { hoch: number; mittel: number; niedrig: number };
+}
+
+export interface RegionalDaten {
+  ort: string;
+  count: number;
+  avg_score: number;
+}
+
+export interface ConversionStufe {
+  stage: string;
+  count: number;
+  prozent: number;
+}
+
+export interface GespeicherterFilter {
+  id?: number;
+  name: string;
+  filter_config: Record<string, unknown>;
+  erstellt_am?: string;
+  aktualisiert_am?: string;
+}

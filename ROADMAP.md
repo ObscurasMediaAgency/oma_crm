@@ -43,17 +43,17 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 
 ---
 
-## � Phase 2 — Analytics & Reporting (Q4 2026)
+## ✅ Phase 2 — Analytics & Reporting (abgeschlossen)
 
 > *Das große Bild sehen.*
 
-- [ ] **Dashboard-Charts** — Score-Verteilung, Potenzial-Pie-Chart, Trends über Zeit
-- [ ] **Branchen-Analyse** — Durchschnittliche Scores pro Branche
-- [ ] **Regional-Heatmap** — Leads nach PLZ / Stadt auf einer Karte
-- [ ] **Erweiterte Filter** — Datum-Range, Score-Range, Kombinationsfilter
-- [ ] **Gespeicherte Filter** — Eigene Filter-Presets pro User
-- [ ] **PDF-Export** — Einzelne Lead-Reports als PDF
-- [ ] **Scheduled Reports** — Wöchentliche Zusammenfassungen per E-Mail
+- [x] **Dashboard-Charts** — Score-Verteilung (Donut), Trends (Line), Branchen (Bar), Conversion-Funnel
+- [x] **Branchen-Analyse** — Durchschnittliche Scores, Potenzialverteilung pro Branche
+- [x] **Regional-Heatmap** — Top-50-Städte: Leads, Ø Score, Heatbar-Visualisierung
+- [x] **Erweiterte Filter** — Branche, Ort, Potenzial, Score-Range Kombinationsfilter
+- [x] **Gespeicherte Filter** — CRUD für Filter-Presets pro User (`/api/v1/gespeicherte-filter/`)
+- [x] **PDF-Export** — Lead-Liste als PDF-Download mit reportlab (`/api/v1/leads/export-pdf/`)
+- [x] **Scheduled Reports** — Wöchentlicher E-Mail-Report via Celery Beat
 
 ---
 

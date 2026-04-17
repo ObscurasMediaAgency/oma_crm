@@ -152,3 +152,67 @@ def run_db_backup():
 
     call_command('db_backup', '--retention', '7')
     logger.info('Automatisches DB-Backup durchgeführt')
+
+
+@shared_task
+def send_weekly_report():
+    """Versendet wöchentlichen Lead-Report per E-Mail an alle aktiven Manager/Admins."""
+    from datetime import timedelta
+
+    from django.core.mail import send_mail
+    from django.conf import settings
+    from django.db.models import Count, Avg
+    from django.utils import timezone
+
+    from apps.accounts.models import User
+    from apps.leads.models import Lead
+
+    eine_woche = timezone.now() - timedelta(days=7)
+
+    total = Lead.objects.count()
+    neue = Lead.objects.filter(erstellt_am__gte=eine_woche).count()
+    gewonnen = Lead.objects.filter(
+        pipeline_stage=Lead.PipelineStage.GEWONNEN,
+        aktualisiert_am__gte=eine_woche,
+    ).count()
+    avg_score = Lead.objects.aggregate(avg=Avg('gesamt_score'))['avg'] or 0
+
+    top_branchen = (
+        Lead.objects.values('branche')
+        .annotate(cnt=Count('id'))
+        .order_by('-cnt')[:5]
+    )
+    branchen_text = '\n'.join(
+        f"  - {b['branche'] or 'Unbekannt'}: {b['cnt']} Leads"
+        for b in top_branchen
+    )
+
+    body = (
+        f"OMA CRM — Wöchentlicher Lead-Report\n"
+        f"{'=' * 40}\n\n"
+        f"Gesamte Leads: {total}\n"
+        f"Neue Leads (7 Tage): {neue}\n"
+        f"Gewonnene Leads (7 Tage): {gewonnen}\n"
+        f"Durchschnitt-Score: {avg_score:.1f}\n\n"
+        f"Top-Branchen:\n{branchen_text}\n"
+    )
+
+    empfaenger = list(
+        User.objects.filter(
+            is_active=True,
+            rolle__in=[User.Rolle.ADMIN, User.Rolle.MANAGER],
+        ).values_list('email', flat=True)
+    )
+    empfaenger = [e for e in empfaenger if e]
+
+    if empfaenger:
+        send_mail(
+            subject='OMA CRM — Wöchentlicher Lead-Report',
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=empfaenger,
+            fail_silently=True,
+        )
+
+    logger.info('Wöchentlicher Report an %d Empfänger gesendet', len(empfaenger))
+    return len(empfaenger)

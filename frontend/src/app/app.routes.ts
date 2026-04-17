@@ -33,6 +33,12 @@ export const routes: Routes = [
       import('./pages/integrationen/integrationen.component').then(m => m.IntegrationenComponent),
   },
   {
+    path: 'analytics',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/analytics/analytics.component').then(m => m.AnalyticsComponent),
+  },
+  {
     path: 'login',
     loadComponent: () =>
       import('./pages/login/login.component').then(m => m.LoginComponent),

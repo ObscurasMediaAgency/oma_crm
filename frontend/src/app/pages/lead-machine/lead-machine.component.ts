@@ -116,7 +116,7 @@ import { takeUntil, switchMap, startWith } from 'rxjs/operators';
                   </mat-checkbox>
                 </div>
 
-                <mat-form-field appearance="outline" *ngIf="newJob.auto_outreach" class="full-width">
+                <mat-form-field appearance="outline" [class.hidden]="!newJob.auto_outreach" class="full-width">
                   <mat-label>E-Mail-Vorlage</mat-label>
                   <mat-select [(ngModel)]="newJob.email_vorlage">
                     <mat-option [value]="null">Standard</mat-option>
@@ -349,6 +349,7 @@ import { takeUntil, switchMap, startWith } from 'rxjs/operators';
     .form-row mat-form-field { flex: 1; min-width: 180px; }
     .options-row { display: flex; gap: 24px; margin: 12px 0 20px; }
     .full-width { width: 100%; }
+    .hidden { display: none; }
     .error-text { color: #c62828; }
     .badge { background: #e53935; color: white; border-radius: 12px; padding: 2px 8px; font-size: 0.75rem; margin-left: 8px; }
     .status-ausstehend { color: #9e9e9e; }

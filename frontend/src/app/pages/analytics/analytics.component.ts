@@ -236,9 +236,9 @@ import { SaveFilterDialogComponent } from './save-filter-dialog.component';
     .charts-grid mat-card { min-height: 350px; }
     .charts-grid mat-card canvas { max-height: 300px; }
     .full-width { grid-column: 1 / -1; }
-    .regional-container { display: flex; gap: 24px; }
-    .regional-chart { flex: 1; min-width: 400px; }
-    .regional-table { flex: 1; }
+    .regional-container { display: flex; gap: 24px; overflow: hidden; }
+    .regional-chart { flex: 1; min-width: 300px; overflow: hidden; }
+    .regional-table { flex: 1; min-width: 0; overflow-x: auto; width: 100%; }
     .heatbar { height: 16px; border-radius: 4px; min-width: 4px; transition: width 0.3s; }
     @media (max-width: 960px) {
       .charts-grid { grid-template-columns: 1fr; }

@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import {
   CrawlJob,
@@ -19,7 +20,9 @@ export class LeadMachineService {
   // ── Crawl Jobs ──
 
   getCrawlJobs(): Observable<CrawlJob[]> {
-    return this.http.get<CrawlJob[]>(`${this.api}/crawl-jobs/`);
+    return this.http.get<{ results: CrawlJob[] }>(`${this.api}/crawl-jobs/`).pipe(
+      map(res => res.results),
+    );
   }
 
   getCrawlJob(id: number): Observable<CrawlJob> {
@@ -56,7 +59,9 @@ export class LeadMachineService {
   // ── Crawl Schedules ──
 
   getCrawlSchedules(): Observable<CrawlSchedule[]> {
-    return this.http.get<CrawlSchedule[]>(`${this.api}/crawl-schedules/`);
+    return this.http.get<{ results: CrawlSchedule[] }>(`${this.api}/crawl-schedules/`).pipe(
+      map(res => res.results),
+    );
   }
 
   createCrawlSchedule(data: Partial<CrawlSchedule>): Observable<CrawlSchedule> {

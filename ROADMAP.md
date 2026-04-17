@@ -133,7 +133,7 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 - [x] **Lead-Machine Dashboard** — Crawl-Status, Erfolgsquoten, Opt-In-Rate, Übersicht `/lead-machine`
 - [x] **Bestätigungsseite** — Öffentliche Seite für Opt-In Bestätigung (kein Login erforderlich)
 - [x] **Backend-Tests** — Crawler, Opt-In-Flow, Scheduler, E-Mail-Versand (41 Tests)
-- [ ] **Frontend-Tests** — Lead-Machine Service + Komponenten
+- [x] **Frontend-Tests** — Lead-Machine Service + Komponenten (35 Tests)
 
 ---
 

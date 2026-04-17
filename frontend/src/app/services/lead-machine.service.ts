@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -12,8 +12,9 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class LeadMachineService {
-  private http = inject(HttpClient);
-  private api = `${environment.apiUrl}/api/v1`;
+  private api = environment.apiUrl;
+
+  constructor(private http: HttpClient) {}
 
   // ── Crawl Jobs ──
 

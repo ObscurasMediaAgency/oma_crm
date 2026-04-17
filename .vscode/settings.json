@@ -1,10 +1,14 @@
 {
     "python.defaultInterpreterPath": "./backend/.venv/bin/python",
     "python.analysis.typeCheckingMode": "basic",
-    "python.analysis.extraPaths": [
-        "./backend",
-        "./backend/.venv/lib/python3.12/site-packages"
+    "python.testing.pytestEnabled": true,
+    "python.testing.pytestArgs": [
+        "--no-header",
+        "-W", "ignore::DeprecationWarning",
+        "--ds=config.settings_test",
+        "tests/"
     ],
+    "python.testing.cwd": "${workspaceFolder}/backend",
     "python.analysis.diagnosticSeverityOverrides": {
         "reportMissingModuleSource": "none",
         "reportMissingImports": "warning",

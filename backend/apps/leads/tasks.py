@@ -381,7 +381,7 @@ def enrich_lead(lead_id: int, user_id: int | None = None):
         Aktivitaet.objects.create(
             lead=lead,
             typ=Aktivitaet.Typ.WEBSITE_SCAN,
-            beschreibung=f'Auto-Anreicherung: Website gescannt, Score aktualisiert',
+            beschreibung='Auto-Anreicherung: Website gescannt, Score aktualisiert',
             benutzer=user,
         )
 

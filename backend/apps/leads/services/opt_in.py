@@ -66,7 +66,7 @@ def send_opt_in_email(lead, email_vorlage=None) -> bool:
             f'Dieser Link ist {OPT_IN_EXPIRY_DAYS} Tage gültig.\n'
         )
     else:
-        betreff = f'Kontaktanfrage von OMA CRM — Bestätigung erforderlich'
+        betreff = 'Kontaktanfrage von OMA CRM — Bestätigung erforderlich'
         text = (
             f'Sehr geehrte Damen und Herren bei {lead.firmenname},\n\n'
             f'wir möchten Sie gerne über unsere Dienstleistungen informieren.\n\n'

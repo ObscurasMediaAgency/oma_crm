@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.leads.models import CrawlJob, CrawlSchedule, Lead, Aktivitaet, EmailVorlage
+from apps.leads.models import CrawlJob, CrawlSchedule, Lead, Aktivitaet
 from apps.leads.services.opt_in import (
     generate_opt_in_token,
     confirm_opt_in,
@@ -194,7 +194,7 @@ class TestOptInService:
         assert lead.opt_in_status == Lead.OptInStatus.EXPIRED
 
     def test_confirm_opt_in_already_confirmed(self):
-        lead = LeadFactory(
+        LeadFactory(
             opt_in_status=Lead.OptInStatus.CONFIRMED,
             opt_in_token='already-confirmed-789',
             opt_in_gesendet_am=timezone.now(),
@@ -387,7 +387,7 @@ class TestOptInPublicEndpoints:
     """Tests für die öffentlichen Opt-In-Bestätigungs-Endpoints."""
 
     def test_opt_in_bestaetigen(self):
-        lead = LeadFactory(
+        LeadFactory(
             opt_in_status=Lead.OptInStatus.PENDING,
             opt_in_token='public-confirm-token',
             opt_in_gesendet_am=timezone.now(),
@@ -398,7 +398,7 @@ class TestOptInPublicEndpoints:
         assert resp.json()['success'] is True
 
     def test_opt_in_ablehnen(self):
-        lead = LeadFactory(
+        LeadFactory(
             opt_in_status=Lead.OptInStatus.PENDING,
             opt_in_token='public-deny-token',
             opt_in_gesendet_am=timezone.now(),

@@ -19,6 +19,13 @@ class Lead(models.Model):
         GEWONNEN = 'GEWONNEN', 'Gewonnen'
         VERLOREN = 'VERLOREN', 'Verloren'
 
+    class OptInStatus(models.TextChoices):
+        KEINER = 'KEINER', 'Kein Opt-In'
+        PENDING = 'PENDING', 'Ausstehend'
+        CONFIRMED = 'CONFIRMED', 'Bestätigt'
+        DENIED = 'DENIED', 'Abgelehnt'
+        EXPIRED = 'EXPIRED', 'Abgelaufen'
+
     # --- Stammdaten ---
     firmenname = models.CharField(
         max_length=255, verbose_name='FIRMENNAME',
@@ -90,6 +97,38 @@ class Lead(models.Model):
         default=PipelineStage.RECHERCHIERT,
         verbose_name='PIPELINE-STAGE',
     )
+
+    # --- Opt-In (Phase 7: Lead Machine) ---
+    opt_in_status = models.CharField(
+        max_length=10,
+        choices=OptInStatus.choices,
+        default=OptInStatus.KEINER,
+        verbose_name='OPT-IN STATUS',
+    )
+    opt_in_token = models.CharField(
+        max_length=64, blank=True, null=True,
+        unique=True, default=None,
+        verbose_name='OPT-IN TOKEN',
+    )
+    opt_in_gesendet_am = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name='OPT-IN GESENDET AM',
+    )
+    opt_in_bestaetigt_am = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name='OPT-IN BESTÄTIGT AM',
+    )
+    crawl_job = models.ForeignKey(
+        'CrawlJob', on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='leads',
+        verbose_name='CRAWL-JOB',
+    )
+    crawl_quelle = models.CharField(
+        max_length=50, blank=True, default='',
+        verbose_name='QUELLE (z.B. OSM, manuell)',
+    )
+
     erstellt_am = models.DateTimeField(auto_now_add=True)
     aktualisiert_am = models.DateTimeField(auto_now=True)
 
@@ -593,3 +632,104 @@ class GespeicherterFilter(models.Model):
 
     def __str__(self):
         return f'{self.name} ({self.benutzer})'
+
+
+# ===== Phase 7: Lead Machine =====
+
+
+class CrawlJob(models.Model):
+    """Crawl-Job für automatische Lead-Generierung via OSM Overpass."""
+
+    class Status(models.TextChoices):
+        AUSSTEHEND = 'AUSSTEHEND', 'Ausstehend'
+        LAEUFT = 'LAEUFT', 'Läuft'
+        ABGESCHLOSSEN = 'ABGESCHLOSSEN', 'Abgeschlossen'
+        FEHLGESCHLAGEN = 'FEHLGESCHLAGEN', 'Fehlgeschlagen'
+
+    branche = models.CharField(max_length=255, verbose_name='Branche')
+    region = models.CharField(
+        max_length=255, verbose_name='Region (Stadt/PLZ)',
+    )
+    radius_km = models.PositiveIntegerField(
+        default=10, verbose_name='Radius in km',
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices,
+        default=Status.AUSSTEHEND,
+    )
+    gefundene_firmen = models.PositiveIntegerField(default=0)
+    neue_leads = models.PositiveIntegerField(default=0)
+    duplikate = models.PositiveIntegerField(default=0)
+    fehler_details = models.TextField(blank=True, default='')
+    auto_enrich = models.BooleanField(
+        default=True,
+        verbose_name='Auto-Anreicherung (Website-Scan + E-Mail)',
+    )
+    auto_outreach = models.BooleanField(
+        default=False,
+        verbose_name='Automatisch Opt-In-Mail senden',
+    )
+    email_vorlage = models.ForeignKey(
+        'EmailVorlage', on_delete=models.SET_NULL,
+        null=True, blank=True,
+        verbose_name='E-Mail-Vorlage für Opt-In',
+    )
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='crawl_jobs',
+    )
+    gestartet_am = models.DateTimeField(null=True, blank=True)
+    abgeschlossen_am = models.DateTimeField(null=True, blank=True)
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-erstellt_am']
+        verbose_name = 'Crawl-Job'
+        verbose_name_plural = 'Crawl-Jobs'
+
+    def __str__(self):
+        return f'Crawl: {self.branche} in {self.region} ({self.get_status_display()})'
+
+
+class CrawlSchedule(models.Model):
+    """Wiederkehrender Crawl-Job (z.B. "Jeden Montag: Gastronomie in München")."""
+
+    class Intervall(models.TextChoices):
+        TAEGLICH = 'TAEGLICH', 'Täglich'
+        WOECHENTLICH = 'WOECHENTLICH', 'Wöchentlich'
+        MONATLICH = 'MONATLICH', 'Monatlich'
+
+    name = models.CharField(max_length=255)
+    branche = models.CharField(max_length=255)
+    region = models.CharField(max_length=255)
+    radius_km = models.PositiveIntegerField(default=10)
+    intervall = models.CharField(
+        max_length=20, choices=Intervall.choices,
+        default=Intervall.WOECHENTLICH,
+    )
+    auto_enrich = models.BooleanField(default=True)
+    auto_outreach = models.BooleanField(default=False)
+    email_vorlage = models.ForeignKey(
+        'EmailVorlage', on_delete=models.SET_NULL,
+        null=True, blank=True,
+    )
+    aktiv = models.BooleanField(default=True)
+    letzter_lauf = models.DateTimeField(null=True, blank=True)
+    naechster_lauf = models.DateTimeField(null=True, blank=True)
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='crawl_schedules',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'Crawl-Schedule'
+        verbose_name_plural = 'Crawl-Schedules'
+
+    def __str__(self):
+        return f'{self.name} ({self.get_intervall_display()})'

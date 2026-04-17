@@ -2,6 +2,27 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def opt_in_bestaetigen(request, token):
+    """Öffentlicher Endpoint: Opt-In bestätigen (kein Login nötig)."""
+    from apps.leads.services.opt_in import confirm_opt_in
+    result = confirm_opt_in(token)
+    return Response(result)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def opt_in_ablehnen(request, token):
+    """Öffentlicher Endpoint: Opt-In ablehnen (kein Login nötig)."""
+    from apps.leads.services.opt_in import deny_opt_in
+    result = deny_opt_in(token)
+    return Response(result)
 
 
 def health_check(request):
@@ -47,4 +68,7 @@ urlpatterns = [
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
     # Health Check
     path('health/', health_check, name='health-check'),
+    # Opt-In (öffentlich, kein Login nötig)
+    path('api/v1/opt-in/bestaetigen/<str:token>/', opt_in_bestaetigen, name='opt-in-bestaetigen'),
+    path('api/v1/opt-in/ablehnen/<str:token>/', opt_in_ablehnen, name='opt-in-ablehnen'),
 ]

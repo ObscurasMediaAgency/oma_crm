@@ -117,6 +117,26 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 
 ---
 
+## ⬜ Phase 7 — Lead Machine (geplant)
+
+> *Vollautomatische Lead-Generierung — vom Crawl bis zum Opt-In.*
+
+- [ ] **Crawl-Job System** — Branche + Region wählen, Celery Task startet OSM Overpass Crawl
+- [ ] **OpenStreetMap Crawler** — Firmenname, Adresse, Website, Telefon aus Overpass API extrahieren
+- [ ] **Auto-Anreicherung** — Website-Scanner + E-Mail-Extraktion aus Impressum pro Fund
+- [ ] **Auto-Scoring** — 3-Kriterien-Bewertung + Potenzial automatisch berechnen
+- [ ] **Duplikat-Abgleich** — Crawl-Ergebnisse gegen bestehende Leads prüfen
+- [ ] **Double Opt-In** — Begrüßungs-Mail mit DSGVO-konformem Bestätigungslink (Token, 7 Tage Ablauf)
+- [ ] **Opt-In Tracking** — `opt_in_status` (PENDING → CONFIRMED / DENIED), `opt_in_token`, `opt_in_datum` am Lead
+- [ ] **Auto-Pipeline** — Confirmed → "Kontaktiert", Denied → "Verloren", kein Opt-In → "Recherchiert"
+- [ ] **Crawl-Scheduler** — Wiederkehrende Jobs ("Jeden Montag: Gastronomie in München")
+- [ ] **Lead-Machine Dashboard** — Crawl-Status, Erfolgsquoten, Opt-In-Rate, Übersicht `/lead-machine`
+- [ ] **Bestätigungsseite** — Öffentliche Seite für Opt-In Bestätigung (kein Login erforderlich)
+- [ ] **Backend-Tests** — Crawler, Opt-In-Flow, Scheduler, E-Mail-Versand
+- [ ] **Frontend-Tests** — Lead-Machine Service + Komponenten
+
+---
+
 ## 💡 Ideen-Backlog (ungeplant)
 
 > *Vielleicht. Irgendwann. Wenn die Zeit reif ist.*
@@ -139,6 +159,7 @@ Dieses Dokument beschreibt die geplante Weiterentwicklung des OMA CRM. Die Roadm
 | `1.0` | Phase 1 abgeschlossen — Produktions-ready |
 | `2.0` | Phase 3 abgeschlossen — Vollständige Akquise-Pipeline |
 | `3.0` | Phase 5+ — Enterprise-Features |
+| `4.0` | Phase 7 — Lead Machine, vollautomatische Akquise |
 
 ---
 

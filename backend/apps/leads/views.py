@@ -15,6 +15,7 @@ from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportE
 from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
 from .models import LeadDatei
 from .models import GespeicherterFilter
+from .models import CrawlJob, CrawlSchedule
 from .serializers import (
     AktivitaetSerializer, AufgabeSerializer, BenachrichtigungSerializer,
     EmailVorlageSerializer, ImportExportLogSerializer,
@@ -23,6 +24,7 @@ from .serializers import (
     WebhookSerializer, WebhookLogSerializer, ApiKeySerializer,
     LeadDateiSerializer,
     GespeicherterFilterSerializer,
+    CrawlJobSerializer, CrawlScheduleSerializer,
 )
 
 logger = logging.getLogger('apps.leads')
@@ -1003,3 +1005,109 @@ class GespeicherterFilterViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(benutzer=self.request.user)
+
+
+# ===== Phase 7: Lead Machine =====
+
+
+class CrawlJobViewSet(viewsets.ModelViewSet):
+    """CRUD + Steuerung für Crawl-Jobs."""
+    serializer_class = CrawlJobSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return CrawlJob.objects.select_related('erstellt_von', 'email_vorlage').all()
+
+    def perform_create(self, serializer):
+        serializer.save(erstellt_von=self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='starten')
+    def starten(self, request, pk=None):
+        """Startet einen Crawl-Job als Celery Task."""
+        from .tasks import run_crawl_job
+
+        job = self.get_object()
+        if job.status not in (CrawlJob.Status.AUSSTEHEND, CrawlJob.Status.FEHLGESCHLAGEN):
+            return Response(
+                {'error': f'Job kann im Status "{job.get_status_display()}" nicht gestartet werden.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        run_crawl_job.delay(job.id)
+        return Response({'status': 'gestartet', 'job_id': job.id})
+
+    @action(detail=False, methods=['post'], url_path='schnell-crawl')
+    def schnell_crawl(self, request):
+        """Erstellt und startet einen Crawl-Job in einem Schritt."""
+        from .tasks import run_crawl_job
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        job = serializer.save(erstellt_von=request.user)
+        run_crawl_job.delay(job.id)
+        return Response(
+            CrawlJobSerializer(job).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=False, methods=['get'], url_path='branchen')
+    def verfuegbare_branchen(self, request):
+        """Gibt die verfügbaren Branchen-Kategorien für den Crawler zurück."""
+        from .services.crawler import get_verfuegbare_branchen
+        return Response(get_verfuegbare_branchen())
+
+    @action(detail=False, methods=['get'], url_path='statistik')
+    def statistik(self, request):
+        """Lead-Machine Dashboard-Statistiken."""
+        from django.core.cache import cache
+        from django.db.models import Sum
+
+        cache_key = 'lead_machine_stats'
+        data = cache.get(cache_key)
+        if data is None:
+            jobs = CrawlJob.objects.all()
+            leads_mit_optin = Lead.objects.exclude(opt_in_status=Lead.OptInStatus.KEINER)
+
+            data = {
+                'jobs_gesamt': jobs.count(),
+                'jobs_laufend': jobs.filter(status=CrawlJob.Status.LAEUFT).count(),
+                'jobs_abgeschlossen': jobs.filter(status=CrawlJob.Status.ABGESCHLOSSEN).count(),
+                'jobs_fehlgeschlagen': jobs.filter(status=CrawlJob.Status.FEHLGESCHLAGEN).count(),
+                'leads_gecrawlt': jobs.aggregate(s=Sum('neue_leads'))['s'] or 0,
+                'duplikate_gesamt': jobs.aggregate(s=Sum('duplikate'))['s'] or 0,
+                'opt_in_pending': leads_mit_optin.filter(opt_in_status=Lead.OptInStatus.PENDING).count(),
+                'opt_in_confirmed': leads_mit_optin.filter(opt_in_status=Lead.OptInStatus.CONFIRMED).count(),
+                'opt_in_denied': leads_mit_optin.filter(opt_in_status=Lead.OptInStatus.DENIED).count(),
+                'opt_in_expired': leads_mit_optin.filter(opt_in_status=Lead.OptInStatus.EXPIRED).count(),
+            }
+            total_sent = data['opt_in_pending'] + data['opt_in_confirmed'] + data['opt_in_denied'] + data['opt_in_expired']
+            data['opt_in_rate'] = (
+                round(data['opt_in_confirmed'] / total_sent * 100, 1)
+                if total_sent > 0 else 0
+            )
+            cache.set(cache_key, data, 60)
+        return Response(data)
+
+
+class CrawlScheduleViewSet(viewsets.ModelViewSet):
+    """CRUD für wiederkehrende Crawl-Schedules."""
+    serializer_class = CrawlScheduleSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return CrawlSchedule.objects.select_related('erstellt_von', 'email_vorlage').all()
+
+    def perform_create(self, serializer):
+        from django.utils import timezone
+        schedule = serializer.save(erstellt_von=self.request.user)
+        # Nächsten Lauf sofort setzen
+        if not schedule.naechster_lauf:
+            schedule.naechster_lauf = timezone.now()
+            schedule.save(update_fields=['naechster_lauf'])
+
+    @action(detail=True, methods=['post'], url_path='toggle')
+    def toggle(self, request, pk=None):
+        """Aktiviert/Deaktiviert einen Schedule."""
+        schedule = self.get_object()
+        schedule.aktiv = not schedule.aktiv
+        schedule.save(update_fields=['aktiv'])
+        return Response(CrawlScheduleSerializer(schedule).data)

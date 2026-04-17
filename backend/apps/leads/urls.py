@@ -8,6 +8,7 @@ from .views import (
     WebsiteAnalyseViewSet, EmailNachrichtViewSet,
     WebhookViewSet, ApiKeyViewSet, LeadDateiViewSet,
     GespeicherterFilterViewSet,
+    CrawlJobViewSet, CrawlScheduleViewSet,
 )
 
 router = DefaultRouter()
@@ -25,6 +26,8 @@ router.register(r'webhooks', WebhookViewSet, basename='webhook')
 router.register(r'api-keys', ApiKeyViewSet, basename='api-key')
 router.register(r'dateien', LeadDateiViewSet, basename='lead-datei')
 router.register(r'gespeicherte-filter', GespeicherterFilterViewSet, basename='gespeicherter-filter')
+router.register(r'crawl-jobs', CrawlJobViewSet, basename='crawl-job')
+router.register(r'crawl-schedules', CrawlScheduleViewSet, basename='crawl-schedule')
 
 urlpatterns = [
     path('', include(router.urls)),

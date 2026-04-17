@@ -1,10 +1,11 @@
 """
 OMA CRM — Celery Tasks für die Leads-App.
 
-Async: Webhook-Dispatch, CSV-Export, Website-Scan
-Scheduled: Wiedervorlagen prüfen, Cache aufwärmen
+Async: Webhook-Dispatch, CSV-Export, Website-Scan, Crawl, Enrich, Opt-In
+Scheduled: Wiedervorlagen prüfen, Cache aufwärmen, Crawl-Scheduler, Opt-In-Ablauf
 """
 import logging
+from datetime import timedelta
 
 from celery import shared_task
 
@@ -216,3 +217,262 @@ def send_weekly_report():
 
     logger.info('Wöchentlicher Report an %d Empfänger gesendet', len(empfaenger))
     return len(empfaenger)
+
+
+# ===== Phase 7: Lead Machine Tasks =====
+
+
+@shared_task(bind=True, max_retries=2, default_retry_delay=60)
+def run_crawl_job(self, crawl_job_id: int):
+    """
+    Führt einen Crawl-Job aus:
+    1. OSM Overpass crawlen
+    2. Duplikate filtern
+    3. Neue Leads erstellen
+    4. Optional: Auto-Anreicherung starten
+    5. Optional: Opt-In-Mails senden
+    """
+    from django.utils import timezone
+
+    from apps.leads.models import Aktivitaet, CrawlJob, Lead
+    from apps.leads.services.crawler import crawl_osm
+
+    try:
+        job = CrawlJob.objects.get(pk=crawl_job_id)
+    except CrawlJob.DoesNotExist:
+        logger.error('CrawlJob %d nicht gefunden', crawl_job_id)
+        return
+
+    job.status = CrawlJob.Status.LAEUFT
+    job.gestartet_am = timezone.now()
+    job.save(update_fields=['status', 'gestartet_am'])
+
+    try:
+        # 1. Crawl durchführen
+        results = crawl_osm(job.branche, job.region, job.radius_km)
+        job.gefundene_firmen = len(results)
+
+        neue_leads = 0
+        duplikate = 0
+
+        for result in results:
+            firmenname = result['firmenname']
+            ort = result.get('ort', '') or job.region
+
+            # Duplikat-Check (Firmenname + Ort)
+            exists = Lead.objects.filter(
+                firmenname__iexact=firmenname,
+                ort__iexact=ort,
+            ).exists()
+
+            if exists:
+                duplikate += 1
+                continue
+
+            # Neuen Lead erstellen
+            website = result.get('website', '')
+            if website and not website.startswith(('http://', 'https://')):
+                website = f'https://{website}'
+
+            lead = Lead(
+                firmenname=firmenname,
+                website=website,
+                branche=job.branche,
+                ort=ort,
+                ansprechpartner='',
+                email_kontakt=result.get('email', ''),
+                website_modern=3,  # Neutral-Wert
+                mobil_optimiert=3,
+                klar_verstaendlich=3,
+                pipeline_stage=Lead.PipelineStage.RECHERCHIERT,
+                erfasst_von=job.erstellt_von,
+                crawl_job=job,
+                crawl_quelle='OSM',
+            )
+            lead.save()
+            neue_leads += 1
+
+            Aktivitaet.objects.create(
+                lead=lead,
+                typ=Aktivitaet.Typ.ERSTELLT,
+                beschreibung=f'Lead automatisch erstellt via Crawl-Job #{job.id} (OSM Overpass)',
+                benutzer=job.erstellt_von,
+            )
+
+            # Auto-Anreicherung starten
+            if job.auto_enrich and lead.website:
+                enrich_lead.delay(lead.id, job.erstellt_von_id)
+
+            # Auto-Outreach starten (nur wenn E-Mail vorhanden)
+            if job.auto_outreach and lead.email_kontakt:
+                send_opt_in_mail.delay(lead.id, job.email_vorlage_id)
+
+        job.neue_leads = neue_leads
+        job.duplikate = duplikate
+        job.status = CrawlJob.Status.ABGESCHLOSSEN
+        job.abgeschlossen_am = timezone.now()
+        job.save(update_fields=[
+            'gefundene_firmen', 'neue_leads', 'duplikate',
+            'status', 'abgeschlossen_am',
+        ])
+
+        logger.info(
+            'CrawlJob %d abgeschlossen: %d gefunden, %d neu, %d Duplikate',
+            crawl_job_id, len(results), neue_leads, duplikate,
+        )
+
+    except Exception as exc:
+        job.status = CrawlJob.Status.FEHLGESCHLAGEN
+        job.fehler_details = str(exc)[:1000]
+        job.abgeschlossen_am = timezone.now()
+        job.save(update_fields=['status', 'fehler_details', 'abgeschlossen_am'])
+        logger.error('CrawlJob %d fehlgeschlagen: %s', crawl_job_id, exc)
+        raise self.retry(exc=exc)
+
+
+@shared_task
+def enrich_lead(lead_id: int, user_id: int | None = None):
+    """
+    Reichert einen Lead automatisch an:
+    1. Website scannen (SSL, Mobile, SEO)
+    2. E-Mail aus Impressum extrahieren
+    3. Score aktualisieren
+    """
+    from apps.leads.models import Aktivitaet, Lead, WebsiteAnalyse
+    from apps.leads.services import scan_website
+    from apps.leads.services.email_extractor import extract_email
+
+    try:
+        lead = Lead.objects.get(pk=lead_id)
+    except Lead.DoesNotExist:
+        logger.error('enrich_lead: Lead %d nicht gefunden', lead_id)
+        return
+
+    from apps.accounts.models import User
+    user = User.objects.filter(pk=user_id).first() if user_id else None
+
+    # 1. Website scannen
+    if lead.website:
+        scan_result = scan_website(lead.website)
+
+        WebsiteAnalyse.objects.create(
+            lead=lead, erstellt_von=user, **scan_result,
+        )
+
+        # Score basierend auf Scan-Ergebnissen aktualisieren
+        score_modern = 4 if scan_result.get('ssl_gueltig') else 2
+        score_mobil = 4 if scan_result.get('mobil_optimiert') else 2
+        ladezeit = scan_result.get('ladezeit_ms')
+        score_klar = 4 if (ladezeit and ladezeit < 3000) else 2
+
+        lead.website_modern = score_modern
+        lead.mobil_optimiert = score_mobil
+        lead.klar_verstaendlich = score_klar
+        lead.potenzial = ''  # Reset für Auto-Berechnung
+        lead.save()
+
+        # 2. E-Mail extrahieren (falls noch keine vorhanden)
+        if not lead.email_kontakt:
+            email_result = extract_email(lead.website)
+            if email_result['emails']:
+                lead.email_kontakt = email_result['emails'][0]
+                lead.save(update_fields=['email_kontakt'])
+
+        Aktivitaet.objects.create(
+            lead=lead,
+            typ=Aktivitaet.Typ.WEBSITE_SCAN,
+            beschreibung=f'Auto-Anreicherung: Website gescannt, Score aktualisiert',
+            benutzer=user,
+        )
+
+    logger.info('Lead %d angereichert: score=%s potenzial=%s', lead.id, lead.gesamt_score, lead.potenzial)
+
+
+@shared_task
+def send_opt_in_mail(lead_id: int, vorlage_id: int | None = None):
+    """Sendet eine Opt-In-Mail an einen Lead."""
+    from apps.leads.models import EmailVorlage, Lead
+    from apps.leads.services.opt_in import send_opt_in_email
+
+    try:
+        lead = Lead.objects.get(pk=lead_id)
+    except Lead.DoesNotExist:
+        logger.error('send_opt_in_mail: Lead %d nicht gefunden', lead_id)
+        return
+
+    vorlage = None
+    if vorlage_id:
+        vorlage = EmailVorlage.objects.filter(pk=vorlage_id).first()
+
+    success = send_opt_in_email(lead, vorlage)
+    if success:
+        logger.info('Opt-In Mail gesendet: Lead %d', lead_id)
+    else:
+        logger.warning('Opt-In Mail fehlgeschlagen: Lead %d', lead_id)
+
+    return success
+
+
+@shared_task
+def check_expired_opt_ins():
+    """Prüft und markiert abgelaufene Opt-In-Tokens."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.leads.models import Lead
+    from apps.leads.services.opt_in import OPT_IN_EXPIRY_DAYS
+
+    cutoff = timezone.now() - timedelta(days=OPT_IN_EXPIRY_DAYS)
+    expired = Lead.objects.filter(
+        opt_in_status=Lead.OptInStatus.PENDING,
+        opt_in_gesendet_am__lt=cutoff,
+    )
+    count = expired.update(opt_in_status=Lead.OptInStatus.EXPIRED)
+    logger.info('Abgelaufene Opt-Ins: %d markiert', count)
+    return count
+
+
+@shared_task
+def run_scheduled_crawls():
+    """Prüft und startet fällige geplante Crawl-Jobs."""
+    from django.utils import timezone
+
+    from apps.leads.models import CrawlJob, CrawlSchedule
+
+    now = timezone.now()
+    faellige = CrawlSchedule.objects.filter(
+        aktiv=True,
+        naechster_lauf__lte=now,
+    )
+
+    count = 0
+    for schedule in faellige:
+        # Neuen CrawlJob erstellen
+        job = CrawlJob.objects.create(
+            branche=schedule.branche,
+            region=schedule.region,
+            radius_km=schedule.radius_km,
+            auto_enrich=schedule.auto_enrich,
+            auto_outreach=schedule.auto_outreach,
+            email_vorlage=schedule.email_vorlage,
+            erstellt_von=schedule.erstellt_von,
+        )
+
+        # Job starten
+        run_crawl_job.delay(job.id)
+
+        # Nächsten Lauf berechnen
+        schedule.letzter_lauf = now
+        if schedule.intervall == CrawlSchedule.Intervall.TAEGLICH:
+            schedule.naechster_lauf = now + timedelta(days=1)
+        elif schedule.intervall == CrawlSchedule.Intervall.WOECHENTLICH:
+            schedule.naechster_lauf = now + timedelta(weeks=1)
+        else:  # MONATLICH
+            schedule.naechster_lauf = now + timedelta(days=30)
+        schedule.save(update_fields=['letzter_lauf', 'naechster_lauf'])
+
+        count += 1
+
+    logger.info('Scheduled Crawls: %d Jobs gestartet', count)
+    return count

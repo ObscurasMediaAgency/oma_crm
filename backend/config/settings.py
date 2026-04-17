@@ -221,6 +221,14 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.leads.tasks.send_weekly_report',
         'schedule': 604800.0,  # Wöchentlich (7 Tage)
     },
+    'crawl-schedules-pruefen': {
+        'task': 'apps.leads.tasks.run_scheduled_crawls',
+        'schedule': 3600.0,  # Stündlich
+    },
+    'opt-in-ablauf-pruefen': {
+        'task': 'apps.leads.tasks.check_expired_opt_ins',
+        'schedule': 86400.0,  # Täglich
+    },
 }
 
 # --- E-Mail ---
@@ -231,6 +239,9 @@ EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@oma-crm.local')
+
+# --- Lead Machine (Phase 7) ---
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:4200')
 
 # --- Logging ---
 LOG_DIR = BASE_DIR / 'logs'

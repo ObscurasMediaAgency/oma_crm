@@ -7,6 +7,7 @@ from .models import Aktivitaet, Aufgabe, Benachrichtigung, EmailVorlage, ImportE
 from .models import WebsiteAnalyse, EmailNachricht, Webhook, WebhookLog, ApiKey
 from .models import LeadDatei
 from .models import GespeicherterFilter
+from .models import CrawlJob, CrawlSchedule
 
 
 class KommentarSerializer(serializers.ModelSerializer):
@@ -300,3 +301,51 @@ class GespeicherterFilterSerializer(serializers.ModelSerializer):
         model = GespeicherterFilter
         fields = ['id', 'name', 'filter_config', 'erstellt_am', 'aktualisiert_am']
         read_only_fields = ['erstellt_am', 'aktualisiert_am']
+
+
+# ===== Phase 7: Lead Machine =====
+
+
+class CrawlJobSerializer(serializers.ModelSerializer):
+    erstellt_von_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CrawlJob
+        fields = [
+            'id', 'branche', 'region', 'radius_km', 'status',
+            'gefundene_firmen', 'neue_leads', 'duplikate',
+            'fehler_details', 'auto_enrich', 'auto_outreach',
+            'email_vorlage', 'erstellt_von', 'erstellt_von_name',
+            'gestartet_am', 'abgeschlossen_am', 'erstellt_am',
+        ]
+        read_only_fields = [
+            'status', 'gefundene_firmen', 'neue_leads', 'duplikate',
+            'fehler_details', 'erstellt_von', 'gestartet_am',
+            'abgeschlossen_am', 'erstellt_am',
+        ]
+
+    def get_erstellt_von_name(self, obj):
+        if obj.erstellt_von:
+            return obj.erstellt_von.get_full_name() or obj.erstellt_von.username
+        return None
+
+
+class CrawlScheduleSerializer(serializers.ModelSerializer):
+    erstellt_von_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CrawlSchedule
+        fields = [
+            'id', 'name', 'branche', 'region', 'radius_km', 'intervall',
+            'auto_enrich', 'auto_outreach', 'email_vorlage',
+            'aktiv', 'letzter_lauf', 'naechster_lauf',
+            'erstellt_von', 'erstellt_von_name', 'erstellt_am',
+        ]
+        read_only_fields = [
+            'letzter_lauf', 'naechster_lauf', 'erstellt_von', 'erstellt_am',
+        ]
+
+    def get_erstellt_von_name(self, obj):
+        if obj.erstellt_von:
+            return obj.erstellt_von.get_full_name() or obj.erstellt_von.username
+        return None

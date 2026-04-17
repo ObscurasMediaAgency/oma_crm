@@ -285,3 +285,75 @@ export interface GespeicherterFilter {
   erstellt_am?: string;
   aktualisiert_am?: string;
 }
+
+// --- Phase 7: Lead Machine ---
+
+export type OptInStatus = 'KEINER' | 'PENDING' | 'CONFIRMED' | 'DENIED' | 'EXPIRED';
+
+export type CrawlJobStatus = 'AUSSTEHEND' | 'LAEUFT' | 'ABGESCHLOSSEN' | 'FEHLGESCHLAGEN';
+
+export interface CrawlJob {
+  id: number;
+  branche: string;
+  region: string;
+  radius_km: number;
+  status: CrawlJobStatus;
+  gefundene_firmen: number;
+  neue_leads: number;
+  duplikate: number;
+  fehler_details: string;
+  auto_enrich: boolean;
+  auto_outreach: boolean;
+  email_vorlage: number | null;
+  erstellt_von: number;
+  erstellt_von_name: string;
+  gestartet_am: string | null;
+  abgeschlossen_am: string | null;
+  erstellt_am: string;
+}
+
+export type CrawlIntervall = 'TAEGLICH' | 'WOECHENTLICH' | 'MONATLICH';
+
+export interface CrawlSchedule {
+  id: number;
+  name: string;
+  branche: string;
+  region: string;
+  radius_km: number;
+  intervall: CrawlIntervall;
+  auto_enrich: boolean;
+  auto_outreach: boolean;
+  email_vorlage: number | null;
+  aktiv: boolean;
+  letzter_lauf: string | null;
+  naechster_lauf: string | null;
+  erstellt_von: number;
+  erstellt_von_name: string;
+  erstellt_am: string;
+}
+
+export interface BrancheOption {
+  key: string;
+  label: string;
+  tags: string;
+}
+
+export interface LeadMachineStats {
+  jobs_gesamt: number;
+  jobs_laufend: number;
+  jobs_abgeschlossen: number;
+  jobs_fehlgeschlagen: number;
+  leads_gecrawlt: number;
+  duplikate_gesamt: number;
+  opt_in_pending: number;
+  opt_in_confirmed: number;
+  opt_in_denied: number;
+  opt_in_expired: number;
+  opt_in_rate: number;
+}
+
+export interface OptInResult {
+  success: boolean;
+  firmenname: string;
+  error: string;
+}

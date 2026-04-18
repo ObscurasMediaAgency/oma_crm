@@ -64,7 +64,7 @@ services:
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-me-in-production}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,crm.plchldr.de}
       POSTGRES_DB: ${POSTGRES_DB:-oma_crm}
       POSTGRES_USER: ${POSTGRES_USER:-oma_crm}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oma_crm_secret}

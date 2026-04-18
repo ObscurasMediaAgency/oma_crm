@@ -1,9 +1,13 @@
 """
 Gelbe Seiten Crawler — Headless-Browser-basiert via Playwright.
 
-Extrahiert Firmenname, Telefon, E-Mail und Website-URL von gelbeseiten.de.
-E-Mail und Website sind hinter Buttons versteckt und erfordern Klick-Interaktion.
+Extrahiert Firmenname, Telefon, Website-URL und Adresse von gelbeseiten.de.
+Daten sind teilweise base64-kodiert in data-Attributen versteckt:
+  - Telefon: data-prg auf .mod-TelefonnummerKompakt__phoneNumber
+  - Website: data-webseitelink auf span innerhalb .mod-WebseiteKompakt
+  - E-Mail: Nicht direkt auf Listing-Seite verfügbar (nur Detail-Seite)
 """
+import base64
 import logging
 import re
 import time
@@ -73,8 +77,10 @@ class GelbeSeitenCrawler(BaseCrawler):
     """
     Crawler für gelbeseiten.de via Playwright Headless-Browser.
 
-    E-Mail- und Website-URLs sind hinter JavaScript-Buttons versteckt
-    und werden per Klick-Interaktion aufgelöst.
+    Daten werden direkt aus dem DOM extrahiert — Telefon und Website sind
+    als base64-Strings in data-Attributen kodiert (data-prg, data-webseitelink).
+    E-Mail-Adressen sind nur auf Detail-Seiten verfügbar und werden daher
+    vom enrich_lead-Task über die Website/Impressum nachgeholt.
     """
 
     QUELLE = 'GELBE_SEITEN'
@@ -108,15 +114,18 @@ class GelbeSeitenCrawler(BaseCrawler):
                     logger.debug('Gelbe Seiten: Lade Seite %d — %s', page_num, url)
 
                     page.goto(url, timeout=PAGE_TIMEOUT_MS, wait_until='domcontentloaded')
+                    page.wait_for_timeout(2000)
+
                     # Cookie-Banner akzeptieren (nur beim ersten Aufruf)
                     if page_num == 1:
                         self._dismiss_cookie_banner(page)
 
                     # Warten bis Ergebnisse geladen sind
-                    page.wait_for_selector(
-                        '#gs_treffer article, .mod-Treffer, [data-wipe-name="Ergebnis"]',
-                        timeout=10000,
-                    )
+                    try:
+                        page.wait_for_selector('.mod-Treffer', timeout=10000)
+                    except Exception:
+                        logger.debug('Gelbe Seiten: Keine Treffer auf Seite %d', page_num)
+                        break
 
                     # Einträge auf der aktuellen Seite parsen
                     page_results = self._parse_search_results(page, branche, region)
@@ -136,7 +145,6 @@ class GelbeSeitenCrawler(BaseCrawler):
 
             except Exception as e:
                 logger.error('Gelbe Seiten Crawl Fehler: %s', e)
-                # Teilresultate trotzdem zurückgeben
                 if not results:
                     raise
             finally:
@@ -174,39 +182,36 @@ class GelbeSeitenCrawler(BaseCrawler):
 
     @staticmethod
     def _dismiss_cookie_banner(page) -> None:
-        """Klickt den Cookie-Banner weg, falls vorhanden."""
+        """Klickt den consentmanager.net Cookie-Banner weg."""
         try:
-            selectors = [
-                'button[id*="accept"]',
-                'button[class*="accept"]',
-                '[data-testid="uc-accept-all-button"]',
-                '#cmpbntyestxt',
-                '.cmpboxbtn.cmpboxbtnyes',
-                'button:has-text("Alle akzeptieren")',
-                'button:has-text("Akzeptieren")',
-                'button:has-text("Zustimmen")',
-            ]
-            for selector in selectors:
+            # consentmanager.net CMP — Gelbe Seiten Standard
+            for selector in ['#cmpbntyestxt', '.cmpboxbtnyes']:
                 btn = page.query_selector(selector)
                 if btn and btn.is_visible():
                     btn.click()
-                    page.wait_for_timeout(1000)
+                    page.wait_for_timeout(1500)
                     return
         except Exception:
-            pass  # Kein Cookie-Banner vorhanden
+            pass
+
+    @staticmethod
+    def _decode_base64(encoded: str) -> str:
+        """Dekodiert einen base64-String (wie in data-prg / data-webseitelink)."""
+        if not encoded:
+            return ''
+        try:
+            return base64.b64decode(encoded).decode('utf-8')
+        except Exception:
+            return ''
 
     def _parse_search_results(self, page, branche: str, region: str) -> list[CrawlResult]:
-        """Parst alle Firmeneinträge auf der aktuellen Suchergebnisseite."""
+        """Parst alle .mod-Treffer-Einträge auf der aktuellen Seite."""
         results: list[CrawlResult] = []
-
-        # Gelbe Seiten Treffer-Container identifizieren
-        articles = page.query_selector_all(
-            '#gs_treffer article, .mod-Treffer, [data-wipe-name="Ergebnis"]'
-        )
+        articles = page.query_selector_all('.mod-Treffer')
 
         for article in articles:
             try:
-                result = self._parse_single_entry(page, article, branche, region)
+                result = self._parse_single_entry(article, branche, region)
                 if result:
                     results.append(result)
             except Exception as e:
@@ -215,220 +220,109 @@ class GelbeSeitenCrawler(BaseCrawler):
 
         return results
 
-    def _parse_single_entry(self, page, article, branche: str, region: str) -> CrawlResult | None:
-        """Parst einen einzelnen Firmeneintrag und klickt versteckte Daten frei."""
-        # Firmenname extrahieren
-        name_el = article.query_selector(
-            'h2 a, [data-wipe-name="Titel"] a, .mod-Treffer--name a'
-        )
+    def _parse_single_entry(self, article, branche: str, region: str) -> CrawlResult | None:
+        """Parst einen einzelnen .mod-Treffer Firmeneintrag."""
+        # ── Firmenname: h2.mod-Treffer__name ──
+        name_el = article.query_selector('h2.mod-Treffer__name')
         firmenname = name_el.inner_text().strip() if name_el else ''
         if not firmenname:
             return None
 
-        # Detail-URL für Quellen-ID
-        detail_href = name_el.get_attribute('href') if name_el else ''
-        quelle_id = detail_href or ''
+        # ── Detail-URL als Quellen-ID ──
+        link_el = article.query_selector('a[href*="/gsbiz/"]')
+        quelle_id = link_el.get_attribute('href') if link_el else ''
 
-        # Adresse extrahieren
-        adresse = self._extract_address(article)
-
-        # Telefon (direkt sichtbar im Klartext)
+        # ── Telefon: base64 in data-prg ──
         telefon = self._extract_phone(article)
 
-        # E-Mail und Website sind hinter Buttons versteckt
-        email = self._click_and_extract_email(page, article)
-        website = self._click_and_extract_website(page, article)
+        # ── Website: base64 in data-webseitelink ──
+        website = self._extract_website(article)
+
+        # ── Adresse ──
+        adresse = self._extract_address(article)
 
         return CrawlResult(
             firmenname=firmenname,
             website=website,
             telefon=telefon,
-            email=email,
+            email='',  # Nicht auf Listing-Seite verfügbar
             strasse=adresse.get('strasse', ''),
             hausnummer=adresse.get('hausnummer', ''),
             plz=adresse.get('plz', ''),
             ort=adresse.get('ort', '') or region,
             branche=branche,
-            quelle_id=quelle_id,
+            quelle_id=quelle_id or '',
         )
+
+    def _extract_phone(self, article) -> str:
+        """Extrahiert Telefonnummer aus base64-kodiertem data-prg."""
+        phone_el = article.query_selector(
+            '.mod-TelefonnummerKompakt__phoneNumber'
+        )
+        if not phone_el:
+            return ''
+        prg = phone_el.get_attribute('data-prg') or ''
+        decoded = self._decode_base64(prg)
+        if decoded:
+            return decoded.strip()
+        # Fallback: sichtbarer Text
+        return phone_el.inner_text().strip()
+
+    def _extract_website(self, article) -> str:
+        """Extrahiert Website-URL aus base64-kodiertem data-webseitelink."""
+        # data-webseitelink liegt auf einem span innerhalb .mod-WebseiteKompakt
+        web_el = article.query_selector('span[data-webseitelink]')
+        if not web_el:
+            return ''
+        encoded = web_el.get_attribute('data-webseitelink') or ''
+        url = self._decode_base64(encoded)
+        if url and url.startswith('http'):
+            return url
+        return ''
 
     @staticmethod
     def _extract_address(article) -> dict[str, str]:
-        """Extrahiert Adressdaten aus dem Eintrag."""
+        """Extrahiert Adressdaten aus .mod-AdresseKompakt."""
         result = {'strasse': '', 'hausnummer': '', 'plz': '', 'ort': ''}
 
-        addr_el = article.query_selector(
-            '[data-wipe-name="Adresse"], .mod-Treffer--adresse, address, .mod-AdresseKompworakt'
-        )
+        # PLZ + Ort aus dem separaten Span
+        ort_el = article.query_selector('.mod-AdresseKompakt__adress__ort')
+        if ort_el:
+            ort_text = ort_el.inner_text().strip()
+            plz_match = re.match(r'^(\d{5})\s+(.+)$', ort_text)
+            if plz_match:
+                result['plz'] = plz_match.group(1)
+                result['ort'] = plz_match.group(2).strip()
+
+        # Volle Adresse parsen für Straße + Hausnummer
+        addr_el = article.query_selector('.mod-AdresseKompakt__adress-text')
         if not addr_el:
             return result
 
-        text = addr_el.inner_text().strip()
-        if not text:
-            return result
-
-        # Typisches Format: "Musterstr. 12, 80331 München"
-        # oder mehrzeilig: "Musterstr. 12\n80331 München"
-        lines = [l.strip() for l in re.split(r'[,\n]', text) if l.strip()]
-
-        if len(lines) >= 2:
-            # Erste Zeile: Straße + Hausnummer
-            street_match = re.match(r'^(.+?)\s+(\d+\s*[a-zA-Z]?)$', lines[0])
+        full_text = addr_el.inner_text().strip()
+        # Format: "Dienerstr. 14 -15, 80331 München (Altstadt) 166 m"
+        # Alles vor dem Komma ist Straße + Hausnummer
+        comma_parts = full_text.split(',', 1)
+        if comma_parts:
+            strasse_teil = comma_parts[0].strip()
+            # Hausnummer am Ende der Straße (Ziffern, ggf. mit Bindestrich/Buchstabe)
+            street_match = re.match(
+                r'^(.+?)\s+(\d[\d\s\-/a-zA-Z]*)$', strasse_teil,
+            )
             if street_match:
                 result['strasse'] = street_match.group(1).strip()
                 result['hausnummer'] = street_match.group(2).strip()
             else:
-                result['strasse'] = lines[0]
-
-            # Zweite Zeile: PLZ + Ort
-            plz_match = re.match(r'^(\d{5})\s+(.+)$', lines[-1])
-            if plz_match:
-                result['plz'] = plz_match.group(1)
-                result['ort'] = plz_match.group(2).strip()
-            else:
-                result['ort'] = lines[-1]
-        elif lines:
-            # Alles in einer Zeile
-            full_match = re.match(r'^(.+?),?\s*(\d{5})\s+(.+)$', lines[0])
-            if full_match:
-                result['strasse'] = full_match.group(1).strip()
-                result['plz'] = full_match.group(2)
-                result['ort'] = full_match.group(3).strip()
+                result['strasse'] = strasse_teil
 
         return result
 
     @staticmethod
-    def _extract_phone(article) -> str:
-        """Extrahiert die Telefonnummer (direkt sichtbar)."""
-        phone_el = article.query_selector(
-            '[data-wipe-name="Telefonnummer"], .mod-Treffer--telefon, '
-            'a[href^="tel:"], [class*="telefon"], [class*="phone"]'
-        )
-        if phone_el:
-            href = phone_el.get_attribute('href') or ''
-            if href.startswith('tel:'):
-                return href[4:].strip()
-            text = phone_el.inner_text().strip()
-            # Telefonnummer bereinigen
-            cleaned = re.sub(r'[^\d+\-/\s()]', '', text)
-            if cleaned and len(cleaned) >= 6:
-                return cleaned.strip()
-        return ''
-
-    @staticmethod
-    def _click_and_extract_email(page, article) -> str:
-        """Klickt den E-Mail-Button und extrahiert die Adresse."""
-        try:
-            # Verschiedene Selektoren für den E-Mail-Button
-            email_btn = article.query_selector(
-                'button[data-wipe-name="E-Mail"], '
-                '[data-wipe-name="E-Mail"] button, '
-                'a[data-wipe-name="E-Mail"], '
-                'button:has-text("E-Mail"), '
-                '[class*="email"] button, '
-                '[class*="mail"] button, '
-                '[data-email], '
-                '.mod-Treffer--ctaEmail'
-            )
-            if not email_btn:
-                return ''
-
-            # Button klicken um E-Mail sichtbar zu machen
-            email_btn.scroll_into_view_if_needed()
-            email_btn.click()
-            page.wait_for_timeout(800)
-
-            # Nach dem Klick: E-Mail aus verschiedenen Stellen extrahieren
-            # 1. Prüfe ob ein mailto:-Link erschienen ist
-            mailto_el = article.query_selector('a[href^="mailto:"]')
-            if mailto_el:
-                href = mailto_el.get_attribute('href') or ''
-                email = href.replace('mailto:', '').split('?')[0].strip()
-                if '@' in email:
-                    return email
-
-            # 2. Prüfe data-Attribute
-            data_email = email_btn.get_attribute('data-email') or ''
-            if '@' in data_email:
-                return data_email
-
-            # 3. Regex im umgebenden HTML
-            parent = article.inner_html()
-            emails = re.findall(
-                r'[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}',
-                parent,
-            )
-            # Filtere offensichtlichen Müll
-            valid_emails = [
-                e for e in emails
-                if not any(x in e.lower() for x in ['noreply', 'example', 'sentry', 'wix', '.png', '.jpg'])
-            ]
-            if valid_emails:
-                return valid_emails[0]
-
-        except Exception as e:
-            logger.debug('Gelbe Seiten: E-Mail-Extraktion fehlgeschlagen: %s', e)
-
-        return ''
-
-    @staticmethod
-    def _click_and_extract_website(page, article) -> str:
-        """Klickt den Website-Button und extrahiert die URL."""
-        try:
-            # Verschiedene Selektoren für den Website-Button
-            web_btn = article.query_selector(
-                'button[data-wipe-name="Website"], '
-                '[data-wipe-name="Website"] button, '
-                'a[data-wipe-name="Website"], '
-                'button:has-text("Website"), '
-                'button:has-text("Webseite"), '
-                '[class*="website"] button, '
-                '[class*="homepage"] button, '
-                '.mod-Treffer--ctaWebseite, '
-                'a[data-webseite]'
-            )
-            if not web_btn:
-                return ''
-
-            # Prüfe ob es bereits ein Link ist
-            href = web_btn.get_attribute('href') or ''
-            if href and href.startswith('http') and 'gelbeseiten.de' not in href:
-                return href
-
-            # Button klicken
-            web_btn.scroll_into_view_if_needed()
-            web_btn.click()
-            page.wait_for_timeout(800)
-
-            # Nach dem Klick: URL extrahieren
-            # 1. Prüfe data-Attribute
-            data_url = web_btn.get_attribute('data-webseite') or web_btn.get_attribute('data-url') or ''
-            if data_url and data_url.startswith('http'):
-                return data_url
-
-            # 2. Suche nach neu erschienenen externen Links
-            links = article.query_selector_all('a[href^="http"]')
-            for link in links:
-                link_href = link.get_attribute('href') or ''
-                if link_href and 'gelbeseiten.de' not in link_href:
-                    return link_href
-
-            # 3. Prüfe ob ein neues Fenster/Tab geöffnet wurde
-            # (Playwright fängt das im gleichen Kontext ab)
-
-        except Exception as e:
-            logger.debug('Gelbe Seiten: Website-Extraktion fehlgeschlagen: %s', e)
-
-        return ''
-
-    @staticmethod
     def _has_next_page(page) -> bool:
         """Prüft ob eine nächste Ergebnisseite existiert."""
-        next_btn = page.query_selector(
-            'a[data-wipe-name="Weiter"], '
-            '.mod-LoadMore a, '
-            'a:has-text("Weiter"), '
-            'a:has-text("nächste"), '
-            '[class*="pagination"] a:last-child'
+        # Gelbe Seiten zeigt "Mehr Anzeigen (+10)" oder hat Seitenzahlen
+        # Auch: "1 - 50 von 1873 Einträgen" Text
+        next_link = page.query_selector(
+            'a[href*="/seite-"], a:has-text("Mehr Anzeigen")'
         )
-        return next_btn is not None and next_btn.is_visible()
+        return next_link is not None

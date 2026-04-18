@@ -284,7 +284,7 @@ import { ThemeService } from '../../services/theme.service';
     </div>
   `,
   styles: [`
-    .dashboard { padding: 1.5rem; max-width: 1400px; margin: 0 auto; }
+    .dashboard { padding: 1.5rem; max-width: 100%; margin: 0 auto; }
 
     .header {
       display: flex;

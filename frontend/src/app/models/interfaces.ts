@@ -15,6 +15,10 @@ export interface Lead {
   website: string;
   branche: string;
   ort: string;
+  plz?: string;
+  strasse?: string;
+  hausnummer?: string;
+  telefon?: string;
   ansprechpartner: string;
   email_kontakt: string;
   website_modern: number;

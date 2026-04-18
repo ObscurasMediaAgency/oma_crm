@@ -63,7 +63,19 @@ import { IntegrationService } from '../../services/integration.service';
         </div>
         <div class="detail-item">
           <span class="label">Ort</span>
-          <span>{{ lead.ort }}</span>
+          <span>{{ lead.plz ? lead.plz + ' ' : '' }}{{ lead.ort }}</span>
+        </div>
+        <div class="detail-item">
+          <span class="label">Adresse</span>
+          <span>{{ (lead.strasse || '') + (lead.hausnummer ? ' ' + lead.hausnummer : '') || '—' }}</span>
+        </div>
+        <div class="detail-item">
+          <span class="label">Telefon</span>
+          @if (lead.telefon) {
+            <a [href]="'tel:' + lead.telefon">{{ lead.telefon }}</a>
+          } @else {
+            <span>—</span>
+          }
         </div>
         <div class="detail-item">
           <span class="label">Ansprechpartner</span>

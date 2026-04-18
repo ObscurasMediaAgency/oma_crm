@@ -39,6 +39,18 @@ class Lead(models.Model):
     ort = models.CharField(
         max_length=255, verbose_name='ORT',
     )
+    plz = models.CharField(
+        max_length=10, blank=True, default='', verbose_name='PLZ',
+    )
+    strasse = models.CharField(
+        max_length=255, blank=True, default='', verbose_name='STRASSE',
+    )
+    hausnummer = models.CharField(
+        max_length=20, blank=True, default='', verbose_name='HAUSNUMMER',
+    )
+    telefon = models.CharField(
+        max_length=50, blank=True, default='', verbose_name='TELEFON',
+    )
     ansprechpartner = models.CharField(
         max_length=255, blank=True, default='', verbose_name='ANSPRECHPARTNER',
     )

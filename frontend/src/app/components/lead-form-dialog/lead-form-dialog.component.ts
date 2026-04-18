@@ -95,6 +95,28 @@ import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
           </mat-form-field>
         </div>
 
+        <div class="form-row">
+          <mat-form-field appearance="outline">
+            <mat-label>TELEFON</mat-label>
+            <input matInput [(ngModel)]="lead.telefon" name="telefon" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>PLZ</mat-label>
+            <input matInput [(ngModel)]="lead.plz" name="plz" maxlength="10" />
+          </mat-form-field>
+        </div>
+
+        <div class="form-row">
+          <mat-form-field appearance="outline">
+            <mat-label>STRASSE</mat-label>
+            <input matInput [(ngModel)]="lead.strasse" name="strasse" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>HAUSNUMMER</mat-label>
+            <input matInput [(ngModel)]="lead.hausnummer" name="hausnummer" />
+          </mat-form-field>
+        </div>
+
         <!-- Bewertungen -->
         <h3>Bewertungen (1-5)</h3>
         <div class="form-row three-col">

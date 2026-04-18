@@ -284,6 +284,10 @@ def run_crawl_job(self, crawl_job_id: int):
                 website=website,
                 branche=job.branche,
                 ort=ort,
+                plz=result.get('plz', ''),
+                strasse=result.get('strasse', ''),
+                hausnummer=result.get('hausnummer', ''),
+                telefon=result.get('telefon', ''),
                 ansprechpartner='',
                 email_kontakt=result.get('email', ''),
                 website_modern=3,  # Neutral-Wert

@@ -187,7 +187,27 @@ import { ThemeService } from '../../services/theme.service';
           <!-- ORT -->
           <ng-container matColumnDef="ort">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>ORT</th>
-            <td mat-cell *matCellDef="let lead">{{ lead.ort }}</td>
+            <td mat-cell *matCellDef="let lead">{{ lead.plz ? lead.plz + ' ' : '' }}{{ lead.ort }}</td>
+          </ng-container>
+
+          <!-- TELEFON -->
+          <ng-container matColumnDef="telefon">
+            <th mat-header-cell *matHeaderCellDef>TELEFON</th>
+            <td mat-cell *matCellDef="let lead">
+              @if (lead.telefon) {
+                <a [href]="'tel:' + lead.telefon" class="contact-link">{{ lead.telefon }}</a>
+              }
+            </td>
+          </ng-container>
+
+          <!-- E-MAIL -->
+          <ng-container matColumnDef="email_kontakt">
+            <th mat-header-cell *matHeaderCellDef>E-MAIL</th>
+            <td mat-cell *matCellDef="let lead">
+              @if (lead.email_kontakt) {
+                <a [href]="'mailto:' + lead.email_kontakt" class="contact-link">{{ lead.email_kontakt }}</a>
+              }
+            </td>
           </ng-container>
 
           <!-- ANSPRECHPARTNER -->
@@ -329,6 +349,9 @@ import { ThemeService } from '../../services/theme.service';
     .active-social { color: #4caf50; }
     mat-icon:not(.active-social) { color: #bdbdbd; }
 
+    .contact-link { color: inherit; text-decoration: none; white-space: nowrap; }
+    .contact-link:hover { text-decoration: underline; color: #1976d2; }
+
     .selected-row { background: rgba(63, 81, 181, 0.08); }
 
     .no-data { text-align: center; padding: 2rem; opacity: 0.5; }
@@ -336,8 +359,8 @@ import { ThemeService } from '../../services/theme.service';
 })
 export class DashboardComponent implements OnInit {
   displayedColumns = [
-    'select', 'nr', 'firmenname', 'branche', 'ort', 'ansprechpartner',
-    'gesamt_score', 'potenzial', 'social_media', 'datum', 'aktionen',
+    'select', 'nr', 'firmenname', 'branche', 'ort', 'telefon',
+    'email_kontakt', 'ansprechpartner', 'gesamt_score', 'potenzial', 'datum', 'aktionen',
   ];
 
   dataSource = new MatTableDataSource<Lead>([]);

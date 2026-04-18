@@ -171,7 +171,7 @@ services:
       - /app/node_modules
     ports:
       - "${FRONTEND_PORT_HOST:-4210}:4200"
-    command: npx ng serve --host 0.0.0.0 --poll 2000 --allowed-hosts all
+    command: npx ng serve --host 0.0.0.0 --poll 2000
 
   # --- Nginx (Reverse Proxy) ---
   nginx:

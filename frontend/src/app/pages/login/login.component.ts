@@ -21,7 +21,7 @@ import { AuthService } from '../../services/auth.service';
     <div class="login-wrapper">
       <mat-card class="login-card">
         <mat-card-header>
-          <mat-card-title>OMA CRM – Anmelden</mat-card-title>
+          <mat-card-title>OBSCURAS CRM – Anmelden</mat-card-title>
         </mat-card-header>
         <mat-card-content>
           @if (error()) {

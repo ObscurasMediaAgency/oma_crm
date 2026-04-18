@@ -173,7 +173,7 @@ services:
       - "${FRONTEND_PORT_HOST:-4210}:4200"
     command: npx ng serve --host 0.0.0.0 --poll 2000
 
-  # --- Nginx (Production-like) ---
+  # --- Nginx (Reverse Proxy) ---
   nginx:
     container_name: oma_crm-nginx
     image: nginx:alpine
@@ -183,11 +183,18 @@ services:
     depends_on:
       - backend
       - frontend
+    entrypoint: ["/entrypoint.sh"]
+    command: ["nginx", "-g", "daemon off;"]
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf
-      - oma_crm_static_files:/app/staticfiles
+      - ./nginx/ssl.conf.template:/etc/nginx/ssl.conf.template:ro
+      - ./nginx/entrypoint.sh:/entrypoint.sh:ro
+      - oma_crm_static_files:/app/staticfiles:ro
+      - oma_crm_certbot_conf:/etc/letsencrypt:ro
+      - oma_crm_certbot_www:/var/www/certbot:ro
     ports:
-      - "${NGINX_PORT_HOST:-8080}:80"
+      - "${NGINX_HTTP_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
 
 volumes:
   oma_crm_postgres_data:
@@ -198,3 +205,7 @@ volumes:
     name: oma_crm_minio_data
   oma_crm_static_files:
     name: oma_crm_static_files
+  oma_crm_certbot_conf:
+    name: oma_crm_certbot_conf
+  oma_crm_certbot_www:
+    name: oma_crm_certbot_www

@@ -19,6 +19,7 @@ import { RouterModule } from '@angular/router';
 import { IntegrationService } from '../../services/integration.service';
 import { AuthService } from '../../services/auth.service';
 import { Webhook, WebhookLog, ApiKey, WebhookEvent } from '../../models/interfaces';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-integrationen',
@@ -257,13 +258,13 @@ import { Webhook, WebhookLog, ApiKey, WebhookEvent } from '../../models/interfac
               <mat-card-content>
                 <p>Die vollständige API-Dokumentation ist unter folgenden URLs verfügbar:</p>
                 <div class="api-links">
-                  <a mat-raised-button color="primary" href="/api/docs/" target="_blank">
+                  <a mat-raised-button color="primary" [href]="apiBaseUrl + '/docs/'" target="_blank">
                     <mat-icon>description</mat-icon> Swagger UI
                   </a>
-                  <a mat-raised-button href="/api/redoc/" target="_blank">
+                  <a mat-raised-button [href]="apiBaseUrl + '/redoc/'" target="_blank">
                     <mat-icon>menu_book</mat-icon> ReDoc
                   </a>
-                  <a mat-button href="/api/schema/" target="_blank">
+                  <a mat-button [href]="apiBaseUrl + '/schema/'" target="_blank">
                     <mat-icon>download</mat-icon> OpenAPI Schema (JSON)
                   </a>
                 </div>
@@ -362,6 +363,9 @@ export class IntegrationenComponent implements OnInit {
   webhooks = signal<Webhook[]>([]);
   apiKeys = signal<ApiKey[]>([]);
   selectedWebhookLogs = signal<WebhookLog[]>([]);
+
+  /** Base URL for API docs (e.g. http://localhost:8000/api) */
+  readonly apiBaseUrl = environment.apiUrl.replace(/\/v1\/?$/, '');
 
   webhookColumns = ['url', 'event', 'aktiv', 'aktionen'];
   logColumns = ['erstellt_am', 'event', 'status_code'];

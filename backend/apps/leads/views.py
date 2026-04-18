@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from django.db.models import Avg, Count, Q
 from django.http import HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -58,6 +59,7 @@ def _extract_mentions(text):
     return re.findall(r'@(\w+)', text)
 
 
+@extend_schema(tags=['Leads'])
 class LeadViewSet(viewsets.ModelViewSet):
     """
     CRUD + Export für Leads.
@@ -637,6 +639,7 @@ class LeadViewSet(viewsets.ModelViewSet):
         return Response(rendered)
 
 
+@extend_schema(tags=['Kommentare'])
 class KommentarViewSet(viewsets.ModelViewSet):
     """CRUD für Kommentare. Filterbar nach Lead-ID."""
     serializer_class = KommentarSerializer
@@ -686,6 +689,7 @@ class KommentarViewSet(viewsets.ModelViewSet):
         })
 
 
+@extend_schema(tags=['Aufgaben'])
 class AufgabeViewSet(viewsets.ModelViewSet):
     """CRUD für Aufgaben pro Lead."""
     serializer_class = AufgabeSerializer
@@ -720,6 +724,7 @@ class AufgabeViewSet(viewsets.ModelViewSet):
             )
 
 
+@extend_schema(tags=['E-Mail'])
 class EmailVorlageViewSet(viewsets.ModelViewSet):
     """CRUD für E-Mail-Vorlagen."""
     serializer_class = EmailVorlageSerializer
@@ -729,6 +734,7 @@ class EmailVorlageViewSet(viewsets.ModelViewSet):
         serializer.save(erstellt_von=self.request.user)
 
 
+@extend_schema(tags=['Aktivitäten'])
 class AktivitaetViewSet(viewsets.ReadOnlyModelViewSet):
     """Nur lesen: Aktivitäten-Log."""
     serializer_class = AktivitaetSerializer
@@ -741,6 +747,7 @@ class AktivitaetViewSet(viewsets.ReadOnlyModelViewSet):
         return qs
 
 
+@extend_schema(tags=['Wiedervorlagen'])
 class WiedervorlageViewSet(viewsets.ModelViewSet):
     """CRUD für Wiedervorlagen / Follow-up-Erinnerungen."""
     serializer_class = WiedervorlageSerializer
@@ -765,6 +772,7 @@ class WiedervorlageViewSet(viewsets.ModelViewSet):
         )
 
 
+@extend_schema(tags=['Benachrichtigungen'])
 class BenachrichtigungViewSet(viewsets.ModelViewSet):
     """In-App-Benachrichtigungen für den aktuellen Benutzer."""
     serializer_class = BenachrichtigungSerializer
@@ -790,6 +798,7 @@ class BenachrichtigungViewSet(viewsets.ModelViewSet):
         return Response({'updated': updated})
 
 
+@extend_schema(tags=['System'])
 class ImportExportLogViewSet(viewsets.ReadOnlyModelViewSet):
     """Protokoll aller Import/Export-Vorgänge (nur lesen)."""
     serializer_class = ImportExportLogSerializer
@@ -803,6 +812,7 @@ class ImportExportLogViewSet(viewsets.ReadOnlyModelViewSet):
         return qs
 
 
+@extend_schema(tags=['Website-Analyse'])
 class WebsiteAnalyseViewSet(viewsets.ReadOnlyModelViewSet):
     """Website-Analysen anzeigen und neue Scans starten."""
     serializer_class = WebsiteAnalyseSerializer
@@ -852,6 +862,7 @@ class WebsiteAnalyseViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(tags=['E-Mail'])
 class EmailNachrichtViewSet(viewsets.ModelViewSet):
     """E-Mails pro Lead anzeigen und senden."""
     serializer_class = EmailNachrichtSerializer
@@ -886,6 +897,7 @@ class EmailNachrichtViewSet(viewsets.ModelViewSet):
         })
 
 
+@extend_schema(tags=['Webhooks'])
 class WebhookViewSet(viewsets.ModelViewSet):
     """CRUD für Webhook-Registrierungen (nur Admin/Manager)."""
     serializer_class = WebhookSerializer
@@ -917,6 +929,7 @@ class WebhookViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
+@extend_schema(tags=['API-Keys'])
 class ApiKeyViewSet(viewsets.ModelViewSet):
     """API-Key-Verwaltung (nur eigene Keys)."""
     serializer_class = ApiKeySerializer
@@ -940,6 +953,7 @@ class ApiKeyViewSet(viewsets.ModelViewSet):
         return Response(ApiKeySerializer(api_key).data)
 
 
+@extend_schema(tags=['Dateien'])
 class LeadDateiViewSet(viewsets.ModelViewSet):
     """Datei-Upload und -Verwaltung pro Lead (Angebote, Verträge, etc.)."""
     serializer_class = LeadDateiSerializer
@@ -995,6 +1009,7 @@ class LeadDateiViewSet(viewsets.ModelViewSet):
         )
 
 
+@extend_schema(tags=['Filter'])
 class GespeicherterFilterViewSet(viewsets.ModelViewSet):
     """CRUD für gespeicherte Filter-Presets pro User."""
     serializer_class = GespeicherterFilterSerializer
@@ -1010,6 +1025,7 @@ class GespeicherterFilterViewSet(viewsets.ModelViewSet):
 # ===== Phase 7: Lead Machine =====
 
 
+@extend_schema(tags=['Crawler'])
 class CrawlJobViewSet(viewsets.ModelViewSet):
     """CRUD + Steuerung für Crawl-Jobs."""
     serializer_class = CrawlJobSerializer
@@ -1099,6 +1115,7 @@ class CrawlJobViewSet(viewsets.ModelViewSet):
         return Response(data)
 
 
+@extend_schema(tags=['Crawler'])
 class CrawlScheduleViewSet(viewsets.ModelViewSet):
     """CRUD für wiederkehrende Crawl-Schedules."""
     serializer_class = CrawlScheduleSerializer

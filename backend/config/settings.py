@@ -115,16 +115,42 @@ REST_FRAMEWORK: Dict[str, object] = {
 # --- drf-spectacular (OpenAPI 3.0) ---
 SPECTACULAR_SETTINGS = {
     'TITLE': 'OMA CRM API',
-    'DESCRIPTION': 'REST API für das OMA Customer Relationship Management System.',
+    'DESCRIPTION': (
+        'REST API für das OMA Customer Relationship Management System.\n\n'
+        '## Authentifizierung\n'
+        'Alle Endpoints (außer Login) erfordern einen gültigen Token:\n\n'
+        '```\nAuthorization: Token <dein-api-token>\n```\n\n'
+        '## Rate Limiting\n'
+        '- Anonym: 100 Anfragen/Stunde\n'
+        '- Authentifiziert: 1.000 Anfragen/Stunde\n'
+    ),
     'VERSION': '2.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'],
     'TAGS': [
-        {'name': 'Leads', 'description': 'Lead-Verwaltung'},
-        {'name': 'Pipeline', 'description': 'Pipeline & Workflow'},
-        {'name': 'Team', 'description': 'Team & Zusammenarbeit'},
-        {'name': 'Integrationen', 'description': 'Website-Scanner, Webhooks, E-Mail'},
-        {'name': 'Auth', 'description': 'Authentifizierung'},
+        {'name': 'Auth', 'description': 'Login, Logout, Benutzerverwaltung'},
+        {'name': 'Leads', 'description': 'Lead-CRUD, Import/Export, Duplikat-Prüfung'},
+        {'name': 'Kommentare', 'description': 'Kommentare zu Leads'},
+        {'name': 'Aufgaben', 'description': 'Aufgabenverwaltung pro Lead'},
+        {'name': 'Wiedervorlagen', 'description': 'Wiedervorlagen & Follow-ups'},
+        {'name': 'Pipeline', 'description': 'Pipeline-Stages & Workflow'},
+        {'name': 'Aktivitäten', 'description': 'Aktivitäten-Log pro Lead'},
+        {'name': 'Website-Analyse', 'description': 'Automatische Website-Scans'},
+        {'name': 'E-Mail', 'description': 'E-Mail-Vorlagen & Nachrichten'},
+        {'name': 'Webhooks', 'description': 'Webhook-Konfiguration & Logs'},
+        {'name': 'API-Keys', 'description': 'API-Key-Verwaltung'},
+        {'name': 'Dateien', 'description': 'Datei-Upload pro Lead'},
+        {'name': 'Filter', 'description': 'Gespeicherte Filteransichten'},
+        {'name': 'Crawler', 'description': 'Crawl-Jobs & Zeitpläne'},
+        {'name': 'Benachrichtigungen', 'description': 'In-App-Benachrichtigungen'},
+        {'name': 'System', 'description': 'Import/Export-Logs, Health-Check'},
     ],
+    'ENUM_NAME_OVERRIDES': {
+        'PotenzialEnum': 'apps.leads.models.Lead.Potenzial',
+        'PipelineStageEnum': 'apps.leads.models.Lead.PipelineStage',
+    },
+    'COMPONENT_SPLIT_REQUEST': True,
+    'SCHEMA_PATH_PREFIX': '/api/v[0-9]+',
 }
 
 # --- CORS ---

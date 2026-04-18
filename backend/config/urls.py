@@ -1,12 +1,15 @@
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
+from django.views.decorators.clickjacking import xframe_options_exempt
+from drf_spectacular.utils import extend_schema
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 
+@extend_schema(tags=['System'], responses={200: dict})
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def opt_in_bestaetigen(request, token):
@@ -16,6 +19,7 @@ def opt_in_bestaetigen(request, token):
     return Response(result)
 
 
+@extend_schema(tags=['System'], responses={200: dict})
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def opt_in_ablehnen(request, token):
@@ -64,8 +68,8 @@ urlpatterns = [
     path('api/v1/', include('apps.leads.urls')),
     # OpenAPI 3.0
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
-    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    path('api/docs/', xframe_options_exempt(SpectacularSwaggerView.as_view(url_name='schema')), name='swagger-ui'),
+    path('api/redoc/', xframe_options_exempt(SpectacularRedocView.as_view(url_name='schema')), name='redoc'),
     # Health Check
     path('health/', health_check, name='health-check'),
     # Opt-In (öffentlich, kein Login nötig)

@@ -368,7 +368,7 @@ export class DashboardComponent implements OnInit {
   }
 
   loadLeads() {
-    this.leadService.getLeads({ page: 1 }).subscribe(res => {
+    this.leadService.getLeads({ page: 1, page_size: 1000 }).subscribe(res => {
       this.dataSource.data = res.results;
       this.selection.clear();
     });

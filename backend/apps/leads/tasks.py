@@ -226,16 +226,17 @@ def send_weekly_report():
 def run_crawl_job(self, crawl_job_id: int):
     """
     Führt einen Crawl-Job aus:
-    1. OSM Overpass crawlen
-    2. Duplikate filtern
-    3. Neue Leads erstellen
-    4. Optional: Auto-Anreicherung starten
-    5. Optional: Opt-In-Mails senden
+    1. Quelle auswählen (OSM, Gelbe Seiten, ...)
+    2. Crawl durchführen
+    3. Duplikate filtern
+    4. Neue Leads erstellen
+    5. Optional: Auto-Anreicherung starten
+    6. Optional: Opt-In-Mails senden
     """
     from django.utils import timezone
 
     from apps.leads.models import Aktivitaet, CrawlJob, Lead
-    from apps.leads.services.crawler import crawl_osm
+    from apps.leads.services.crawlers import get_crawler
 
     try:
         job = CrawlJob.objects.get(pk=crawl_job_id)
@@ -248,8 +249,12 @@ def run_crawl_job(self, crawl_job_id: int):
     job.save(update_fields=['status', 'gestartet_am'])
 
     try:
-        # 1. Crawl durchführen
-        results = crawl_osm(job.branche, job.region, job.radius_km)
+        # 1. Crawler für die gewählte Quelle laden
+        crawler = get_crawler(job.quelle)
+        quelle_label = job.get_quelle_display()
+
+        # 2. Crawl durchführen
+        results = crawler.crawl(job.branche, job.region, job.radius_km)
         job.gefundene_firmen = len(results)
 
         neue_leads = 0
@@ -287,7 +292,7 @@ def run_crawl_job(self, crawl_job_id: int):
                 pipeline_stage=Lead.PipelineStage.RECHERCHIERT,
                 erfasst_von=job.erstellt_von,
                 crawl_job=job,
-                crawl_quelle='OSM',
+                crawl_quelle=job.quelle,
             )
             lead.save()
             neue_leads += 1
@@ -295,7 +300,10 @@ def run_crawl_job(self, crawl_job_id: int):
             Aktivitaet.objects.create(
                 lead=lead,
                 typ=Aktivitaet.Typ.ERSTELLT,
-                beschreibung=f'Lead automatisch erstellt via Crawl-Job #{job.id} (OSM Overpass)',
+                beschreibung=(
+                    f'Lead automatisch erstellt via Crawl-Job #{job.id} '
+                    f'({quelle_label})'
+                ),
                 benutzer=job.erstellt_von,
             )
 
@@ -317,8 +325,8 @@ def run_crawl_job(self, crawl_job_id: int):
         ])
 
         logger.info(
-            'CrawlJob %d abgeschlossen: %d gefunden, %d neu, %d Duplikate',
-            crawl_job_id, len(results), neue_leads, duplikate,
+            'CrawlJob %d abgeschlossen: %d gefunden, %d neu, %d Duplikate (Quelle: %s)',
+            crawl_job_id, len(results), neue_leads, duplikate, quelle_label,
         )
 
     except Exception as exc:

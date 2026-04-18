@@ -32,6 +32,7 @@ describe('LeadMachineComponent', () => {
 
   beforeEach(() => {
     lmServiceSpy = {
+      getQuellen: vi.fn().mockReturnValue(of([{ key: 'GELBE_SEITEN', label: 'Gelbe Seiten' }, { key: 'OSM', label: 'Osm' }])),
       getBranchen: vi.fn().mockReturnValue(of([{ key: 'friseur', label: 'Friseur', tags: 'shop=hairdresser' }])),
       getStatistik: vi.fn().mockReturnValue(of(mockStats)),
       getCrawlJobs: vi.fn().mockReturnValue(of([mockJob])),

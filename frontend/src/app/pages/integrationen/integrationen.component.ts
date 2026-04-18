@@ -32,10 +32,15 @@ import { Webhook, WebhookLog, ApiKey, WebhookEvent } from '../../models/interfac
   ],
   template: `
     <div class="integrationen-container">
-      <h1>
-        <mat-icon>integration_instructions</mat-icon>
-        Integrationen
-      </h1>
+      <div class="header">
+        <h1>
+          <mat-icon>integration_instructions</mat-icon>
+          Integrationen
+        </h1>
+        <button mat-raised-button color="primary" routerLink="/">
+          <mat-icon>arrow_back</mat-icon> Dashboard
+        </button>
+      </div>
 
       <mat-tab-group animationDuration="200ms">
         <!-- Webhooks Tab -->
@@ -285,11 +290,17 @@ import { Webhook, WebhookLog, ApiKey, WebhookEvent } from '../../models/interfac
       max-width: 1200px;
       margin: 0 auto;
     }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
     h1 {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 24px;
+      margin: 0;
       mat-icon { font-size: 32px; width: 32px; height: 32px; }
     }
     .tab-content { padding: 24px 0; }

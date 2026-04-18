@@ -423,10 +423,11 @@ class TestOptInPublicEndpoints:
 class TestCeleryTasks:
     """Tests für die Phase 7 Celery Tasks."""
 
-    @patch('apps.leads.services.crawler.crawl_osm')
-    def test_run_crawl_job_success(self, mock_crawl):
+    @patch('apps.leads.services.crawlers.get_crawler')
+    def test_run_crawl_job_success(self, mock_get_crawler):
         user = UserFactory()
-        mock_crawl.return_value = [
+        mock_crawler = MagicMock()
+        mock_crawler.crawl.return_value = [
             {
                 'firmenname': 'Testfirma GmbH',
                 'website': 'https://testfirma.de',
@@ -437,9 +438,10 @@ class TestCeleryTasks:
                 'plz': '80331',
                 'ort': 'München',
                 'branche': 'gastronomie',
-                'osm_id': 'node/111',
+                'quelle_id': 'gs/111',
             },
         ]
+        mock_get_crawler.return_value = mock_crawler
 
         job = CrawlJob.objects.create(
             branche='gastronomie', region='München', radius_km=10,
@@ -455,12 +457,13 @@ class TestCeleryTasks:
         assert job.neue_leads == 1
         assert Lead.objects.filter(crawl_job=job).count() == 1
 
-    @patch('apps.leads.services.crawler.crawl_osm')
-    def test_run_crawl_job_duplikat(self, mock_crawl):
+    @patch('apps.leads.services.crawlers.get_crawler')
+    def test_run_crawl_job_duplikat(self, mock_get_crawler):
         user = UserFactory()
         LeadFactory(firmenname='Duplikat GmbH', ort='München', erfasst_von=user)
 
-        mock_crawl.return_value = [
+        mock_crawler = MagicMock()
+        mock_crawler.crawl.return_value = [
             {
                 'firmenname': 'Duplikat GmbH',
                 'website': '',
@@ -471,9 +474,10 @@ class TestCeleryTasks:
                 'plz': '',
                 'ort': 'München',
                 'branche': 'gastronomie',
-                'osm_id': 'node/222',
+                'quelle_id': 'gs/222',
             },
         ]
+        mock_get_crawler.return_value = mock_crawler
 
         job = CrawlJob.objects.create(
             branche='gastronomie', region='München', radius_km=10,

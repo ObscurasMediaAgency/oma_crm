@@ -292,11 +292,14 @@ export type OptInStatus = 'KEINER' | 'PENDING' | 'CONFIRMED' | 'DENIED' | 'EXPIR
 
 export type CrawlJobStatus = 'AUSSTEHEND' | 'LAEUFT' | 'ABGESCHLOSSEN' | 'FEHLGESCHLAGEN';
 
+export type CrawlJobQuelle = 'OSM' | 'GELBE_SEITEN';
+
 export interface CrawlJob {
   id: number;
   branche: string;
   region: string;
   radius_km: number;
+  quelle: CrawlJobQuelle;
   status: CrawlJobStatus;
   gefundene_firmen: number;
   neue_leads: number;

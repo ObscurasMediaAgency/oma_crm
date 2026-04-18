@@ -28,12 +28,13 @@ import {
 } from '../../models/interfaces';
 import { Subject, interval } from 'rxjs';
 import { takeUntil, switchMap, startWith } from 'rxjs/operators';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-lead-machine',
   standalone: true,
   imports: [
-    CommonModule, FormsModule,
+    CommonModule, FormsModule, RouterLink,
     MatCardModule, MatButtonModule, MatIconModule,
     MatSelectModule, MatFormFieldModule, MatInputModule,
     MatTableModule, MatSnackBarModule, MatChipsModule,
@@ -43,10 +44,15 @@ import { takeUntil, switchMap, startWith } from 'rxjs/operators';
   ],
   template: `
     <div class="lead-machine-container">
-      <h1>
-        <mat-icon>precision_manufacturing</mat-icon>
-        Lead Machine
-      </h1>
+      <div class="header">
+        <h1>
+          <mat-icon>precision_manufacturing</mat-icon>
+          Lead Machine
+        </h1>
+        <button mat-raised-button color="primary" routerLink="/">
+          <mat-icon>arrow_back</mat-icon> Dashboard
+        </button>
+      </div>
 
       <!-- Stats Cards -->
       <div class="stats-row" *ngIf="stats">
@@ -83,10 +89,21 @@ import { takeUntil, switchMap, startWith } from 'rxjs/operators';
             <mat-card>
               <mat-card-header>
                 <mat-card-title>Firmen-Crawl starten</mat-card-title>
-                <mat-card-subtitle>OSM Overpass API — kostenlos, keine API-Keys nötig</mat-card-subtitle>
+                <mat-card-subtitle>Datenquelle wählen und Leads automatisch generieren</mat-card-subtitle>
               </mat-card-header>
               <mat-card-content>
                 <div class="form-row">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Datenquelle</mat-label>
+                    <mat-select [(ngModel)]="newJob.quelle" (ngModelChange)="onQuelleChange($event)" required>
+                      <mat-option *ngFor="let q of quellen" [value]="q.key">
+                        {{ q.label }}
+                      </mat-option>
+                    </mat-select>
+                    <mat-hint *ngIf="newJob.quelle === 'GELBE_SEITEN'">Telefon, E-Mail & Website via Gelbe Seiten</mat-hint>
+                    <mat-hint *ngIf="newJob.quelle === 'OSM'">OpenStreetMap — nur Basisdaten</mat-hint>
+                  </mat-form-field>
+
                   <mat-form-field appearance="outline">
                     <mat-label>Branche</mat-label>
                     <mat-select [(ngModel)]="newJob.branche" required>
@@ -151,6 +168,13 @@ import { takeUntil, switchMap, startWith } from 'rxjs/operators';
                   <mat-icon [class]="'status-' + job.status.toLowerCase()">
                     {{ getStatusIcon(job.status) }}
                   </mat-icon>
+                </td>
+              </ng-container>
+
+              <ng-container matColumnDef="quelle">
+                <th mat-header-cell *matHeaderCellDef>Quelle</th>
+                <td mat-cell *matCellDef="let job">
+                  <mat-chip>{{ job.quelle === 'GELBE_SEITEN' ? 'Gelbe Seiten' : 'OSM' }}</mat-chip>
                 </td>
               </ng-container>
 
@@ -339,7 +363,8 @@ import { takeUntil, switchMap, startWith } from 'rxjs/operators';
   `,
   styles: [`
     .lead-machine-container { padding: 24px; max-width: 1200px; margin: 0 auto; }
-    h1 { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    h1 { display: flex; align-items: center; gap: 8px; margin: 0; }
     .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .stat-card { text-align: center; }
     .stat-value { font-size: 2rem; font-weight: 700; }
@@ -368,19 +393,21 @@ export class LeadMachineComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   stats: LeadMachineStats | null = null;
+  quellen: { key: string; label: string }[] = [];
   branchen: BrancheOption[] = [];
   vorlagen: EmailVorlage[] = [];
   jobs: CrawlJob[] = [];
   schedules: CrawlSchedule[] = [];
   crawlRunning = false;
 
-  jobColumns = ['status', 'branche', 'region', 'ergebnis', 'erstellt_am', 'aktionen'];
+  jobColumns = ['status', 'quelle', 'branche', 'region', 'ergebnis', 'erstellt_am', 'aktionen'];
   scheduleColumns = ['aktiv', 'name', 'branche', 'intervall', 'naechster_lauf', 'aktionen'];
 
   newJob: Partial<CrawlJob> = {
     branche: '',
     region: '',
     radius_km: 10,
+    quelle: 'GELBE_SEITEN',
     auto_enrich: true,
     auto_outreach: false,
     email_vorlage: null,
@@ -403,6 +430,7 @@ export class LeadMachineComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.loadQuellen();
     this.loadBranchen();
     this.loadVorlagen();
     this.loadData();
@@ -418,8 +446,18 @@ export class LeadMachineComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  loadQuellen(): void {
+    this.lmService.getQuellen().subscribe(q => this.quellen = q);
+  }
+
   loadBranchen(): void {
-    this.lmService.getBranchen().subscribe(b => this.branchen = b);
+    const quelle = this.newJob.quelle || 'GELBE_SEITEN';
+    this.lmService.getBranchen(quelle).subscribe(b => this.branchen = b);
+  }
+
+  onQuelleChange(quelle: string): void {
+    this.newJob.branche = '';
+    this.lmService.getBranchen(quelle).subscribe(b => this.branchen = b);
   }
 
   loadVorlagen(): void {

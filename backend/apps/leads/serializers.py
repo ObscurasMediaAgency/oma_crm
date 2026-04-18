@@ -312,7 +312,7 @@ class CrawlJobSerializer(serializers.ModelSerializer):
     class Meta:
         model = CrawlJob
         fields = [
-            'id', 'branche', 'region', 'radius_km', 'status',
+            'id', 'branche', 'region', 'radius_km', 'quelle', 'status',
             'gefundene_firmen', 'neue_leads', 'duplikate',
             'fehler_details', 'auto_enrich', 'auto_outreach',
             'email_vorlage', 'erstellt_von', 'erstellt_von_name',

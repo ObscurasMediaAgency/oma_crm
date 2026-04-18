@@ -48,8 +48,13 @@ export class LeadMachineService {
     return this.http.post<CrawlJob>(`${this.api}/crawl-jobs/schnell-crawl/`, data);
   }
 
-  getBranchen(): Observable<BrancheOption[]> {
-    return this.http.get<BrancheOption[]>(`${this.api}/crawl-jobs/branchen/`);
+  getBranchen(quelle?: string): Observable<BrancheOption[]> {
+    const params = quelle ? `?quelle=${quelle}` : '';
+    return this.http.get<BrancheOption[]>(`${this.api}/crawl-jobs/branchen/${params}`);
+  }
+
+  getQuellen(): Observable<{ key: string; label: string }[]> {
+    return this.http.get<{ key: string; label: string }[]>(`${this.api}/crawl-jobs/quellen/`);
   }
 
   getStatistik(): Observable<LeadMachineStats> {

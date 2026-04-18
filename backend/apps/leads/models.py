@@ -638,7 +638,7 @@ class GespeicherterFilter(models.Model):
 
 
 class CrawlJob(models.Model):
-    """Crawl-Job für automatische Lead-Generierung via OSM Overpass."""
+    """Crawl-Job für automatische Lead-Generierung über verschiedene Quellen."""
 
     class Status(models.TextChoices):
         AUSSTEHEND = 'AUSSTEHEND', 'Ausstehend'
@@ -646,12 +646,22 @@ class CrawlJob(models.Model):
         ABGESCHLOSSEN = 'ABGESCHLOSSEN', 'Abgeschlossen'
         FEHLGESCHLAGEN = 'FEHLGESCHLAGEN', 'Fehlgeschlagen'
 
+    class Quelle(models.TextChoices):
+        OSM = 'OSM', 'OpenStreetMap'
+        GELBE_SEITEN = 'GELBE_SEITEN', 'Gelbe Seiten'
+
     branche = models.CharField(max_length=255, verbose_name='Branche')
     region = models.CharField(
         max_length=255, verbose_name='Region (Stadt/PLZ)',
     )
     radius_km = models.PositiveIntegerField(
         default=10, verbose_name='Radius in km',
+    )
+    quelle = models.CharField(
+        max_length=30,
+        choices=Quelle.choices,
+        default=Quelle.GELBE_SEITEN,
+        verbose_name='Datenquelle',
     )
     status = models.CharField(
         max_length=20, choices=Status.choices,

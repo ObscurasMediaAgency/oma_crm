@@ -1051,9 +1051,20 @@ class CrawlJobViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='branchen')
     def verfuegbare_branchen(self, request):
-        """Gibt die verfügbaren Branchen-Kategorien für den Crawler zurück."""
-        from .services.crawler import get_verfuegbare_branchen
-        return Response(get_verfuegbare_branchen())
+        """Gibt die verfügbaren Branchen-Kategorien für die gewählte Quelle zurück."""
+        from .services.crawlers import get_crawler
+        quelle = request.query_params.get('quelle', 'GELBE_SEITEN')
+        try:
+            crawler = get_crawler(quelle)
+            return Response(crawler.get_verfuegbare_branchen())
+        except ValueError as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['get'], url_path='quellen')
+    def verfuegbare_quellen(self, request):
+        """Gibt alle verfügbaren Crawler-Datenquellen zurück."""
+        from .services.crawlers import get_verfuegbare_quellen
+        return Response(get_verfuegbare_quellen())
 
     @action(detail=False, methods=['get'], url_path='statistik')
     def statistik(self, request):

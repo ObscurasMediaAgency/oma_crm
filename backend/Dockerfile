@@ -12,6 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Playwright Chromium + System-Dependencies für den Crawler
+RUN playwright install --with-deps chromium
+
 COPY . .
 
 RUN python manage.py collectstatic --noinput 2>/dev/null || true

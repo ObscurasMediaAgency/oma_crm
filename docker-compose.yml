@@ -108,6 +108,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       REDIS_URL: redis://redis:6379/0
+      WEBSHARE_API_KEY: ${WEBSHARE_API_KEY:-}
     volumes:
       - ./backend:/app
     command: celery -A config worker --loglevel=info --concurrency=2

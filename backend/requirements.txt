@@ -37,6 +37,7 @@ kombu==5.5.4
 packaging==26.1
 pillow==12.2.0
 playwright==1.58.0
+playwright-stealth==2.0.3
 pluggy==1.6.0
 prompt_toolkit==3.0.52
 psycopg2-binary==2.9.11

@@ -6,12 +6,21 @@ Daten sind teilweise base64-kodiert in data-Attributen versteckt:
   - Telefon: data-prg auf .mod-TelefonnummerKompakt__phoneNumber
   - Website: data-webseitelink auf span innerhalb .mod-WebseiteKompakt
   - E-Mail: Nicht direkt auf Listing-Seite verfügbar (nur Detail-Seite)
+
+Anti-Bot-Maßnahmen:
+  - Playwright Stealth-Mode (entfernt Bot-Fingerprints)
+  - Menschliches Scroll-/Maus-Verhalten
+  - Optionale Proxy-Rotation via Webshare API
 """
 import base64
 import logging
+import os
+import random
 import re
 import time
 from urllib.parse import quote_plus
+
+import requests
 
 from .base import BaseCrawler, CrawlResult
 
@@ -67,10 +76,53 @@ BRANCHEN_MAPPING: dict[str, str] = {
 
 # Maximale Seiten pro Crawl (Schutz vor endlosen Requests)
 MAX_PAGES = 5
-# Pause zwischen Seitenaufrufen (Rate-Limiting)
-PAGE_DELAY_SECONDS = 2
 # Timeout für Seitenlade-Vorgänge
 PAGE_TIMEOUT_MS = 30000
+
+# Webshare Proxy API
+WEBSHARE_API_URL = 'https://proxy.webshare.io/api/v2/proxy/list/'
+WEBSHARE_API_KEY = os.environ.get('WEBSHARE_API_KEY', '')
+
+# Realistische User-Agents für Rotation
+USER_AGENTS = [
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:134.0) Gecko/20100101 Firefox/134.0',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+]
+
+
+def _fetch_webshare_proxies() -> list[dict]:
+    """Holt die Proxy-Liste von der Webshare API."""
+    if not WEBSHARE_API_KEY:
+        return []
+    try:
+        resp = requests.get(
+            WEBSHARE_API_URL,
+            headers={'Authorization': f'Token {WEBSHARE_API_KEY}'},
+            params={'mode': 'direct', 'page_size': 25},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        results = resp.json().get('results', [])
+        logger.info('Webshare: %d Proxies geladen', len(results))
+        return results
+    except requests.RequestException as e:
+        logger.warning('Webshare API Fehler: %s — Crawl ohne Proxy', e)
+        return []
+
+
+def _pick_random_proxy(proxies: list[dict]) -> dict | None:
+    """Wählt einen zufälligen Proxy aus der Liste."""
+    if not proxies:
+        return None
+    proxy = random.choice(proxies)
+    return {
+        'server': f"http://{proxy['proxy_address']}:{proxy['port']}",
+        'username': proxy.get('username', ''),
+        'password': proxy.get('password', ''),
+    }
 
 
 class GelbeSeitenCrawler(BaseCrawler):
@@ -87,6 +139,7 @@ class GelbeSeitenCrawler(BaseCrawler):
 
     def crawl(self, branche: str, region: str, radius_km: int = 10) -> list[CrawlResult]:
         from playwright.sync_api import sync_playwright
+        from playwright_stealth import stealth_sync
 
         suchbegriff = self._resolve_suchbegriff(branche)
         results: list[CrawlResult] = []
@@ -96,17 +149,32 @@ class GelbeSeitenCrawler(BaseCrawler):
             suchbegriff, region,
         )
 
+        # Proxy-Liste vorab laden
+        proxies = _fetch_webshare_proxies()
+        proxy_config = _pick_random_proxy(proxies)
+        if proxy_config:
+            logger.info('Crawl nutzt Proxy: %s', proxy_config['server'])
+
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            launch_args = {'headless': True}
+            if proxy_config:
+                launch_args['proxy'] = proxy_config
+
+            browser = p.chromium.launch(**launch_args)
             context = browser.new_context(
-                user_agent=(
-                    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
-                    '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
-                ),
-                viewport={'width': 1920, 'height': 1080},
+                user_agent=random.choice(USER_AGENTS),
+                viewport={
+                    'width': random.randint(1280, 1920),
+                    'height': random.randint(800, 1080),
+                },
                 locale='de-DE',
+                timezone_id='Europe/Berlin',
+                extra_http_headers={'Accept-Language': 'de-DE,de;q=0.9,en;q=0.5'},
             )
             page = context.new_page()
+
+            # Stealth-Mode: Bot-Fingerprints entfernen
+            stealth_sync(page)
 
             try:
                 for page_num in range(1, MAX_PAGES + 1):
@@ -114,11 +182,16 @@ class GelbeSeitenCrawler(BaseCrawler):
                     logger.debug('Gelbe Seiten: Lade Seite %d — %s', page_num, url)
 
                     page.goto(url, timeout=PAGE_TIMEOUT_MS, wait_until='domcontentloaded')
-                    page.wait_for_timeout(2000)
+
+                    # Menschliche Wartezeit nach Seitenaufruf
+                    self._human_delay(page)
 
                     # Cookie-Banner akzeptieren (nur beim ersten Aufruf)
                     if page_num == 1:
                         self._dismiss_cookie_banner(page)
+
+                    # Menschliches Scrollverhalten simulieren
+                    self._human_scroll(page)
 
                     # Warten bis Ergebnisse geladen sind
                     try:
@@ -141,7 +214,8 @@ class GelbeSeitenCrawler(BaseCrawler):
                     if not self._has_next_page(page):
                         break
 
-                    time.sleep(PAGE_DELAY_SECONDS)
+                    # Zufällige Pause zwischen Seiten (2-5 Sekunden)
+                    time.sleep(random.uniform(2.0, 5.0))
 
             except Exception as e:
                 logger.error('Gelbe Seiten Crawl Fehler: %s', e)
@@ -189,10 +263,45 @@ class GelbeSeitenCrawler(BaseCrawler):
                 btn = page.query_selector(selector)
                 if btn and btn.is_visible():
                     btn.click()
-                    page.wait_for_timeout(1500)
+                    page.wait_for_timeout(random.randint(1000, 2000))
                     return
         except Exception:
             pass
+
+    @staticmethod
+    def _human_delay(page) -> None:
+        """Wartet eine zufällige, menschliche Zeitspanne."""
+        page.wait_for_timeout(random.randint(1500, 3500))
+
+    @staticmethod
+    def _human_scroll(page) -> None:
+        """Simuliert menschliches Scroll- und Maus-Verhalten."""
+        try:
+            # Maus an eine zufällige Position bewegen
+            page.mouse.move(
+                random.randint(200, 800),
+                random.randint(150, 400),
+            )
+            page.wait_for_timeout(random.randint(300, 800))
+
+            # 2-4 Scroll-Schritte nach unten
+            for _ in range(random.randint(2, 4)):
+                scroll_amount = random.randint(200, 500)
+                page.evaluate(f'window.scrollBy(0, {scroll_amount})')
+                page.wait_for_timeout(random.randint(400, 1200))
+
+            # Gelegentlich kurz nach oben scrollen (menschliches Muster)
+            if random.random() < 0.3:
+                page.evaluate(f'window.scrollBy(0, -{random.randint(50, 150)})')
+                page.wait_for_timeout(random.randint(300, 600))
+
+            # Nochmal Maus bewegen
+            page.mouse.move(
+                random.randint(300, 900),
+                random.randint(200, 600),
+            )
+        except Exception:
+            pass  # Scroll-Fehler sind nicht kritisch
 
     @staticmethod
     def _decode_base64(encoded: str) -> str:

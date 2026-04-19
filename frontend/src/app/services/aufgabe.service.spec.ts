@@ -19,14 +19,14 @@ describe('AufgabeService', () => {
     service.list({ lead: 1 }).subscribe();
     expect(httpSpy.get).toHaveBeenCalled();
     const [url] = httpSpy.get.mock.calls[0];
-    expect(url).toBe('http://localhost:8000/api/v1/aufgaben/');
+    expect(url).toBe('/api/v1/aufgaben/');
   });
 
   it('create should POST', () => {
     httpSpy.post.mockReturnValue(of({ id: 1, titel: 'Test' }));
     service.create({ lead: 1, titel: 'Test' }).subscribe();
     expect(httpSpy.post).toHaveBeenCalledWith(
-      'http://localhost:8000/api/v1/aufgaben/',
+      '/api/v1/aufgaben/',
       { lead: 1, titel: 'Test' }
     );
   });
@@ -35,7 +35,7 @@ describe('AufgabeService', () => {
     httpSpy.patch.mockReturnValue(of({ id: 1, status: 'ERLEDIGT' }));
     service.update(1, { status: 'ERLEDIGT' }).subscribe();
     expect(httpSpy.patch).toHaveBeenCalledWith(
-      'http://localhost:8000/api/v1/aufgaben/1/',
+      '/api/v1/aufgaben/1/',
       { status: 'ERLEDIGT' }
     );
   });
@@ -43,6 +43,6 @@ describe('AufgabeService', () => {
   it('delete should DELETE', () => {
     httpSpy.delete.mockReturnValue(of(null));
     service.delete(1).subscribe();
-    expect(httpSpy.delete).toHaveBeenCalledWith('http://localhost:8000/api/v1/aufgaben/1/');
+    expect(httpSpy.delete).toHaveBeenCalledWith('/api/v1/aufgaben/1/');
   });
 });

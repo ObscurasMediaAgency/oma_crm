@@ -10,7 +10,7 @@ describe('IntegrationService', () => {
     delete: ReturnType<typeof vi.fn>;
   };
 
-  const baseUrl = 'http://localhost:8000/api/v1';
+  const baseUrl = '/api/v1';
 
   beforeEach(() => {
     httpSpy = { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() };

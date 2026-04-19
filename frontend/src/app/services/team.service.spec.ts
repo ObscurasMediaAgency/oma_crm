@@ -17,13 +17,13 @@ describe('TeamService', () => {
   it('getTeamStats should call team-stats endpoint', () => {
     httpSpy.get.mockReturnValue(of([{ id: 1, erfasste_leads: 5 }]));
     service.getTeamStats().subscribe(r => expect(r.length).toBe(1));
-    expect(httpSpy.get).toHaveBeenCalledWith('http://localhost:8000/api/v1/leads/team-stats/');
+    expect(httpSpy.get).toHaveBeenCalledWith('/api/v1/leads/team-stats/');
   });
 
   it('getUsers should call users endpoint', () => {
     httpSpy.get.mockReturnValue(of([{ id: 1, username: 'test' }]));
     service.getUsers().subscribe(r => expect(r.length).toBe(1));
-    expect(httpSpy.get).toHaveBeenCalledWith('http://localhost:8000/api/v1/auth/users/');
+    expect(httpSpy.get).toHaveBeenCalledWith('/api/v1/auth/users/');
   });
 
   it('getImportExportLogs should call logs endpoint', () => {
@@ -35,6 +35,6 @@ describe('TeamService', () => {
     httpSpy.get.mockReturnValue(of({ count: 1, results: [{}] }));
     service.getImportExportLogs('IMPORT').subscribe();
     const callArgs = httpSpy.get.mock.calls[0];
-    expect(callArgs[0]).toBe('http://localhost:8000/api/v1/import-export-logs/');
+    expect(callArgs[0]).toBe('/api/v1/import-export-logs/');
   });
 });

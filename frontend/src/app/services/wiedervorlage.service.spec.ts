@@ -24,7 +24,7 @@ describe('WiedervorlageService', () => {
     httpSpy.post.mockReturnValue(of({ id: 1, datum: '2026-05-01' }));
     service.create({ lead: 1, datum: '2026-05-01' }).subscribe();
     expect(httpSpy.post).toHaveBeenCalledWith(
-      'http://localhost:8000/api/v1/wiedervorlagen/',
+      '/api/v1/wiedervorlagen/',
       { lead: 1, datum: '2026-05-01' }
     );
   });
@@ -33,7 +33,7 @@ describe('WiedervorlageService', () => {
     httpSpy.patch.mockReturnValue(of({ id: 1, erledigt: true }));
     service.update(1, { erledigt: true }).subscribe();
     expect(httpSpy.patch).toHaveBeenCalledWith(
-      'http://localhost:8000/api/v1/wiedervorlagen/1/',
+      '/api/v1/wiedervorlagen/1/',
       { erledigt: true }
     );
   });
@@ -41,6 +41,6 @@ describe('WiedervorlageService', () => {
   it('delete should DELETE', () => {
     httpSpy.delete.mockReturnValue(of(null));
     service.delete(1).subscribe();
-    expect(httpSpy.delete).toHaveBeenCalledWith('http://localhost:8000/api/v1/wiedervorlagen/1/');
+    expect(httpSpy.delete).toHaveBeenCalledWith('/api/v1/wiedervorlagen/1/');
   });
 });

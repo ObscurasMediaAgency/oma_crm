@@ -60,7 +60,21 @@ export class LeadService {
 
   exportCsv(): void {
     this.logger.info('CSV-Export gestartet');
-    window.open(`${this.apiUrl}/export/?format=csv`, '_blank');
+    this.http.get(`${this.apiUrl}/export/`, { responseType: 'blob', observe: 'response' }).subscribe({
+      next: (resp) => {
+        const disposition = resp.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="?([^"]+)"?/);
+        const filename = match?.[1] || `leads_export_${new Date().toISOString().slice(0, 10)}.csv`;
+        const url = window.URL.createObjectURL(resp.body!);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        window.URL.revokeObjectURL(url);
+        this.logger.info('CSV-Export heruntergeladen');
+      },
+      error: (err) => this.logger.error('CSV-Export fehlgeschlagen', err),
+    });
   }
 
   // --- Phase 1 Features ---
@@ -155,7 +169,21 @@ export class LeadService {
 
   exportPdf(): void {
     this.logger.info('PDF-Export gestartet');
-    window.open(`${this.apiUrl}/export-pdf/`, '_blank');
+    this.http.get(`${this.apiUrl}/export-pdf/`, { responseType: 'blob', observe: 'response' }).subscribe({
+      next: (resp) => {
+        const disposition = resp.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="?([^"]+)"?/);
+        const filename = match?.[1] || `leads_export_${new Date().toISOString().slice(0, 10)}.pdf`;
+        const url = window.URL.createObjectURL(resp.body!);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        window.URL.revokeObjectURL(url);
+        this.logger.info('PDF-Export heruntergeladen');
+      },
+      error: (err) => this.logger.error('PDF-Export fehlgeschlagen', err),
+    });
   }
 
   // Gespeicherte Filter

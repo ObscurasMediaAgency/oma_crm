@@ -139,7 +139,7 @@ class GelbeSeitenCrawler(BaseCrawler):
 
     def crawl(self, branche: str, region: str, radius_km: int = 10) -> list[CrawlResult]:
         from playwright.sync_api import sync_playwright
-        from playwright_stealth import stealth_sync
+        from playwright_stealth import Stealth
 
         suchbegriff = self._resolve_suchbegriff(branche)
         results: list[CrawlResult] = []
@@ -174,7 +174,7 @@ class GelbeSeitenCrawler(BaseCrawler):
             page = context.new_page()
 
             # Stealth-Mode: Bot-Fingerprints entfernen
-            stealth_sync(page)
+            Stealth().apply_stealth_sync(page)
 
             try:
                 for page_num in range(1, MAX_PAGES + 1):

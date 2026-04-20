@@ -851,6 +851,46 @@ class WebsiteAnalyseViewSet(viewsets.ReadOnlyModelViewSet):
         )
         logger.info('Website-Scan: lead=%s url=%s von=%s', lead.pk, scan_url, request.user)
 
+        # --- Lead-Bewertung aus Scan-Ergebnissen ableiten ---
+        # website_modern: SSL + SEO-Basics + Impressum/Datenschutz
+        modern_score = 1
+        if result.get('ssl_gueltig'):
+            modern_score += 1
+        if result.get('seo_titel'):
+            modern_score += 1
+        if result.get('seo_description'):
+            modern_score += 1
+        if result.get('hat_impressum') and result.get('hat_datenschutz'):
+            modern_score += 1
+
+        # mobil_optimiert: Viewport-Meta + Ladezeit
+        mobil_score = 1
+        if result.get('hat_viewport_meta'):
+            mobil_score += 2
+        ladezeit = result.get('ladezeit_ms')
+        if ladezeit is not None:
+            if ladezeit < 1000:
+                mobil_score += 2
+            elif ladezeit < 2500:
+                mobil_score += 1
+
+        # klar_verstaendlich: Titel + Description + Impressum
+        klar_score = 1
+        if result.get('seo_titel'):
+            klar_score += 1
+        if result.get('seo_description'):
+            klar_score += 1
+        if result.get('hat_impressum'):
+            klar_score += 1
+        if result.get('hat_datenschutz'):
+            klar_score += 1
+
+        # Scores auf 1-5 begrenzen und Lead aktualisieren
+        lead.website_modern = min(modern_score, 5)
+        lead.mobil_optimiert = min(mobil_score, 5)
+        lead.klar_verstaendlich = min(klar_score, 5)
+        lead.save()  # löst _berechne_score() aus
+
         # Aktivität loggen
         Aktivitaet.objects.create(
             lead=lead, typ=Aktivitaet.Typ.WEBSITE_SCAN,
@@ -859,7 +899,15 @@ class WebsiteAnalyseViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
         serializer = WebsiteAnalyseSerializer(analyse)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response({
+            **serializer.data,
+            'lead_scores': {
+                'website_modern': lead.website_modern,
+                'mobil_optimiert': lead.mobil_optimiert,
+                'klar_verstaendlich': lead.klar_verstaendlich,
+                'gesamt_score': str(lead.gesamt_score),
+            },
+        }, status=status.HTTP_201_CREATED)
 
 
 @extend_schema(tags=['E-Mail'])

@@ -693,11 +693,20 @@ export class LeadDetailDialogComponent implements OnInit {
     if (!this.lead.id) return;
     this.scanning = true;
     this.integrationService.scanWebsite(this.lead.id).subscribe({
-      next: (analyse) => {
+      next: (analyse: any) => {
         this.websiteAnalysen.unshift(analyse);
         this.scanning = false;
         this.loadAktivitaeten();
-        this.snackBar.open('Website-Scan abgeschlossen', 'OK', { duration: 3000 });
+
+        // Lead-Scores aus Scan-Ergebnis aktualisieren
+        if (analyse.lead_scores) {
+          this.lead.website_modern = analyse.lead_scores.website_modern;
+          this.lead.mobil_optimiert = analyse.lead_scores.mobil_optimiert;
+          this.lead.klar_verstaendlich = analyse.lead_scores.klar_verstaendlich;
+          this.lead.gesamt_score = parseFloat(analyse.lead_scores.gesamt_score);
+        }
+
+        this.snackBar.open('Website-Scan abgeschlossen — Bewertung aktualisiert', 'OK', { duration: 3000 });
       },
       error: (err) => {
         this.scanning = false;

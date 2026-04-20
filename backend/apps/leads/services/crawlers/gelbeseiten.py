@@ -48,6 +48,7 @@ BRANCHEN_MAPPING: dict[str, str] = {
     'fitness': 'Fitnessstudios',
     'handwerk': 'Handwerker',
     'immobilien': 'Immobilienmakler',
+    'hausverwaltung': 'Haus-, Immobilien- und Gebäudeverwaltung',
     'versicherung': 'Versicherungen',
     'bank': 'Banken',
     'rechtsanwalt': 'Rechtsanwälte',

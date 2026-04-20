@@ -59,15 +59,16 @@ class TestLeadModel:
         )
         assert lead.potenzial == Lead.Potenzial.NIEDRIG
 
-    def test_manuelles_potenzial_wird_nicht_ueberschrieben(self):
-        """Wenn Potenzial manuell gesetzt, nicht auto-berechnen."""
+    def test_potenzial_wird_aus_score_berechnet(self):
+        """Potenzial wird immer basierend auf dem Score neu berechnet."""
         lead = LeadFactory(
             website_modern=1,
             mobil_optimiert=1,
             klar_verstaendlich=1,
             potenzial='NIEDRIG',
         )
-        assert lead.potenzial == 'NIEDRIG'
+        # Score 1.0 → HOCH (schlechte Website = hohes Potenzial)
+        assert lead.potenzial == 'HOCH'
 
     def test_social_media_default_false(self):
         lead = LeadFactory(social_media=False)

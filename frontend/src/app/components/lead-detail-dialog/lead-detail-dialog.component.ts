@@ -704,6 +704,7 @@ export class LeadDetailDialogComponent implements OnInit {
           this.lead.mobil_optimiert = analyse.lead_scores.mobil_optimiert;
           this.lead.klar_verstaendlich = analyse.lead_scores.klar_verstaendlich;
           this.lead.gesamt_score = parseFloat(analyse.lead_scores.gesamt_score);
+          this.lead.potenzial = analyse.lead_scores.potenzial;
         }
 
         this.snackBar.open('Website-Scan abgeschlossen — Bewertung aktualisiert', 'OK', { duration: 3000 });

@@ -162,14 +162,13 @@ class Lead(models.Model):
         if all(s is not None for s in scores):
             avg = sum(scores) / len(scores)
             self.gesamt_score = round(avg, 2)
-            # Auto-Potenzial basierend auf Score
-            if not self.potenzial:
-                if avg <= 2.5:
-                    self.potenzial = self.Potenzial.HOCH
-                elif avg <= 3.5:
-                    self.potenzial = self.Potenzial.MITTEL
-                else:
-                    self.potenzial = self.Potenzial.NIEDRIG
+            # Potenzial immer basierend auf Score aktualisieren
+            if avg <= 2.5:
+                self.potenzial = self.Potenzial.HOCH
+            elif avg <= 3.5:
+                self.potenzial = self.Potenzial.MITTEL
+            else:
+                self.potenzial = self.Potenzial.NIEDRIG
 
     # --- Export-Feldnamen (UPPERCASE) ---
     EXPORT_HEADERS = [

@@ -906,6 +906,7 @@ class WebsiteAnalyseViewSet(viewsets.ReadOnlyModelViewSet):
                 'mobil_optimiert': lead.mobil_optimiert,
                 'klar_verstaendlich': lead.klar_verstaendlich,
                 'gesamt_score': str(lead.gesamt_score),
+                'potenzial': lead.potenzial,
             },
         }, status=status.HTTP_201_CREATED)
 

@@ -2,6 +2,7 @@
 import pytest
 from datetime import timedelta
 from unittest.mock import patch, MagicMock
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -306,6 +307,18 @@ class TestCrawlJobAPI:
         data = resp.json()
         assert 'jobs_gesamt' in data
         assert 'opt_in_rate' in data
+
+    def test_statistik_cache_invalidation_bei_crawljob_update(self):
+        job = CrawlJob.objects.create(
+            branche='gastronomie', region='München', radius_km=10,
+            erstellt_von=self.user,
+        )
+        cache.set('lead_machine_stats', {'cached': True}, 60)
+
+        job.status = CrawlJob.Status.LAEUFT
+        job.save(update_fields=['status'])
+
+        assert cache.get('lead_machine_stats') is None
 
     def test_starten_already_running(self):
         job = CrawlJob.objects.create(

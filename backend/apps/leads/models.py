@@ -155,7 +155,7 @@ class Lead(models.Model):
 
     @staticmethod
     def _invalidate_stats_cache() -> None:
-        cache.delete_many(['lead_stats', 'team_stats'])
+        cache.delete_many(['lead_stats', 'team_stats', 'lead_machine_stats'])
 
     def save(self, *args, **kwargs):
         self._berechne_score()
@@ -722,6 +722,18 @@ class CrawlJob(models.Model):
 
     def __str__(self):
         return f'Crawl: {self.branche} in {self.region} ({self.get_status_display()})'
+
+    @staticmethod
+    def _invalidate_stats_cache() -> None:
+        cache.delete('lead_machine_stats')
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self._invalidate_stats_cache()
+
+    def delete(self, *args, **kwargs):
+        super().delete(*args, **kwargs)
+        self._invalidate_stats_cache()
 
 
 class CrawlSchedule(models.Model):

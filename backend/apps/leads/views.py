@@ -233,6 +233,7 @@ class LeadViewSet(viewsets.ModelViewSet):
         if not ids:
             return Response({'error': 'Keine IDs angegeben.'}, status=status.HTTP_400_BAD_REQUEST)
         deleted_count, _ = Lead.objects.filter(pk__in=ids).delete()
+        self._invalidate_stats_cache()
         logger.info('Bulk-Delete: %d Leads gelöscht von=%s', deleted_count, request.user)
         return Response({'deleted': deleted_count})
 
@@ -250,6 +251,7 @@ class LeadViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Keine gültigen Felder.'}, status=status.HTTP_400_BAD_REQUEST)
 
         updated = Lead.objects.filter(pk__in=ids).update(**clean_updates)
+        self._invalidate_stats_cache()
         logger.info('Bulk-Update: %d Leads aktualisiert (%s) von=%s', updated, clean_updates, request.user)
         return Response({'updated': updated})
 

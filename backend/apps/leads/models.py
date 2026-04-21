@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.cache import cache
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -152,9 +153,18 @@ class Lead(models.Model):
     def __str__(self):
         return f'{self.firmenname} ({self.ort})'
 
+    @staticmethod
+    def _invalidate_stats_cache() -> None:
+        cache.delete_many(['lead_stats', 'team_stats'])
+
     def save(self, *args, **kwargs):
         self._berechne_score()
         super().save(*args, **kwargs)
+        self._invalidate_stats_cache()
+
+    def delete(self, *args, **kwargs):
+        super().delete(*args, **kwargs)
+        self._invalidate_stats_cache()
 
     def _berechne_score(self):
         """Berechnet den Gesamt-Score als Durchschnitt der drei Bewertungen."""

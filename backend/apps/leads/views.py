@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 from django.db.models import Avg, Count, Q
 from django.http import HttpResponse
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, permissions, status, viewsets
@@ -1099,8 +1100,14 @@ class CrawlJobViewSet(viewsets.ModelViewSet):
                 {'error': f'Job kann im Status "{job.get_status_display()}" nicht gestartet werden.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        # Sofort auf LAEUFT setzen, damit UI keinen Zwischenzustand "nicht gestartet" zeigt.
+        job.status = CrawlJob.Status.LAEUFT
+        job.gestartet_am = timezone.now()
+        job.save(update_fields=['status', 'gestartet_am'])
+
         run_crawl_job.delay(job.id)
-        return Response({'status': 'gestartet', 'job_id': job.id})
+        return Response({'status': 'gestartet', 'job_id': job.id, 'job_status': job.status})
 
     @action(detail=False, methods=['post'], url_path='schnell-crawl')
     def schnell_crawl(self, request):
@@ -1109,7 +1116,11 @@ class CrawlJobViewSet(viewsets.ModelViewSet):
 
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        job = serializer.save(erstellt_von=request.user)
+        job = serializer.save(
+            erstellt_von=request.user,
+            status=CrawlJob.Status.LAEUFT,
+            gestartet_am=timezone.now(),
+        )
         run_crawl_job.delay(job.id)
         return Response(
             CrawlJobSerializer(job).data,

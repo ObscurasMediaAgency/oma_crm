@@ -282,6 +282,9 @@ class TestCrawlJobAPI:
         resp = self.client.post(f'/api/v1/crawl-jobs/{job.id}/starten/')
         assert resp.status_code == 200
         assert resp.json()['status'] == 'gestartet'
+        job.refresh_from_db()
+        assert job.status == CrawlJob.Status.LAEUFT
+        assert job.gestartet_am is not None
 
     @patch('apps.leads.tasks.run_crawl_job')
     def test_schnell_crawl(self, mock_task):
@@ -293,6 +296,10 @@ class TestCrawlJobAPI:
         })
         assert resp.status_code == 201
         assert CrawlJob.objects.count() == 1
+        job = CrawlJob.objects.first()
+        assert job is not None
+        assert job.status == CrawlJob.Status.LAEUFT
+        assert job.gestartet_am is not None
 
     def test_verfuegbare_branchen(self):
         resp = self.client.get('/api/v1/crawl-jobs/branchen/')

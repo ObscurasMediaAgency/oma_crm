@@ -248,6 +248,9 @@ def run_crawl_job(self, crawl_job_id: int):
     job.gestartet_am = timezone.now()
     job.save(update_fields=['status', 'gestartet_am'])
 
+    neue_leads = 0
+    duplikate = 0
+
     try:
         # 1. Crawler für die gewählte Quelle laden
         crawler = get_crawler(job.quelle)
@@ -257,67 +260,81 @@ def run_crawl_job(self, crawl_job_id: int):
         results = crawler.crawl(job.branche, job.region, job.radius_km)
         job.gefundene_firmen = len(results)
 
-        neue_leads = 0
-        duplikate = 0
+        for index, result in enumerate(results, start=1):
+            try:
+                firmenname = result['firmenname']
+                ort = result.get('ort', '') or job.region
 
-        for result in results:
-            firmenname = result['firmenname']
-            ort = result.get('ort', '') or job.region
+                # Duplikat-Check (Firmenname + Ort)
+                exists = Lead.objects.filter(
+                    firmenname__iexact=firmenname,
+                    ort__iexact=ort,
+                ).exists()
 
-            # Duplikat-Check (Firmenname + Ort)
-            exists = Lead.objects.filter(
-                firmenname__iexact=firmenname,
-                ort__iexact=ort,
-            ).exists()
+                if exists:
+                    duplikate += 1
+                else:
+                    # Neuen Lead erstellen
+                    website = result.get('website', '')
+                    if website and not website.startswith(('http://', 'https://')):
+                        website = f'https://{website}'
 
-            if exists:
+                    lead = Lead(
+                        firmenname=firmenname,
+                        website=website,
+                        branche=job.branche,
+                        ort=ort,
+                        plz=result.get('plz', ''),
+                        strasse=result.get('strasse', ''),
+                        hausnummer=result.get('hausnummer', ''),
+                        telefon=result.get('telefon', ''),
+                        ansprechpartner='',
+                        email_kontakt=result.get('email', ''),
+                        website_modern=3,  # Neutral-Wert
+                        mobil_optimiert=3,
+                        klar_verstaendlich=3,
+                        pipeline_stage=Lead.PipelineStage.RECHERCHIERT,
+                        erfasst_von=job.erstellt_von,
+                        crawl_job=job,
+                        crawl_quelle=job.quelle,
+                    )
+                    lead.save()
+                    neue_leads += 1
+
+                    Aktivitaet.objects.create(
+                        lead=lead,
+                        typ=Aktivitaet.Typ.ERSTELLT,
+                        beschreibung=(
+                            f'Lead automatisch erstellt via Crawl-Job #{job.id} '
+                            f'({quelle_label})'
+                        ),
+                        benutzer=job.erstellt_von,
+                    )
+
+                    # Auto-Anreicherung starten
+                    if job.auto_enrich and lead.website:
+                        enrich_lead.delay(lead.id, job.erstellt_von_id)
+
+                    # Auto-Outreach starten (nur wenn E-Mail vorhanden)
+                    if job.auto_outreach and lead.email_kontakt:
+                        send_opt_in_mail.delay(lead.id, job.email_vorlage_id)
+
+                # Fortschritt regelmäßig persistieren, damit UI live Werte sieht.
+                if index % 10 == 0:
+                    job.neue_leads = neue_leads
+                    job.duplikate = duplikate
+                    job.save(update_fields=['neue_leads', 'duplikate'])
+
+            except Exception as entry_exc:
+                logger.warning(
+                    'CrawlJob %d: Eintrag übersprungen (%d/%d): %s',
+                    crawl_job_id,
+                    index,
+                    len(results),
+                    entry_exc,
+                )
                 duplikate += 1
                 continue
-
-            # Neuen Lead erstellen
-            website = result.get('website', '')
-            if website and not website.startswith(('http://', 'https://')):
-                website = f'https://{website}'
-
-            lead = Lead(
-                firmenname=firmenname,
-                website=website,
-                branche=job.branche,
-                ort=ort,
-                plz=result.get('plz', ''),
-                strasse=result.get('strasse', ''),
-                hausnummer=result.get('hausnummer', ''),
-                telefon=result.get('telefon', ''),
-                ansprechpartner='',
-                email_kontakt=result.get('email', ''),
-                website_modern=3,  # Neutral-Wert
-                mobil_optimiert=3,
-                klar_verstaendlich=3,
-                pipeline_stage=Lead.PipelineStage.RECHERCHIERT,
-                erfasst_von=job.erstellt_von,
-                crawl_job=job,
-                crawl_quelle=job.quelle,
-            )
-            lead.save()
-            neue_leads += 1
-
-            Aktivitaet.objects.create(
-                lead=lead,
-                typ=Aktivitaet.Typ.ERSTELLT,
-                beschreibung=(
-                    f'Lead automatisch erstellt via Crawl-Job #{job.id} '
-                    f'({quelle_label})'
-                ),
-                benutzer=job.erstellt_von,
-            )
-
-            # Auto-Anreicherung starten
-            if job.auto_enrich and lead.website:
-                enrich_lead.delay(lead.id, job.erstellt_von_id)
-
-            # Auto-Outreach starten (nur wenn E-Mail vorhanden)
-            if job.auto_outreach and lead.email_kontakt:
-                send_opt_in_mail.delay(lead.id, job.email_vorlage_id)
 
         job.neue_leads = neue_leads
         job.duplikate = duplikate
@@ -339,7 +356,9 @@ def run_crawl_job(self, crawl_job_id: int):
         job.abgeschlossen_am = timezone.now()
         job.save(update_fields=['status', 'fehler_details', 'abgeschlossen_am'])
         logger.error('CrawlJob %d fehlgeschlagen: %s', crawl_job_id, exc)
-        raise self.retry(exc=exc)
+        # Retry nur sinnvoll, wenn noch keine Ergebnisse verarbeitet wurden.
+        if neue_leads == 0 and duplikate == 0 and self.request.retries < self.max_retries:
+            raise self.retry(exc=exc)
 
 
 @shared_task

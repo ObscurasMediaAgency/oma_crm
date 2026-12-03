@@ -10,10 +10,18 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'change-me-in-production')
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+def _env_list(name: str, default: str = '') -> List[str]:
+    return [v.strip() for v in os.environ.get(name, default).split(',') if v.strip()]
 
-CSRF_TRUSTED_ORIGINS = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', 'https://crm.plchldr.de').split(',')
+
+ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
+
+CSRF_TRUSTED_ORIGINS = _env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# TLS terminiert am vorgelagerten Edge-Proxy → Cookies in Produktion nur über HTTPS
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 # --- Apps ---
 INSTALLED_APPS = [
@@ -157,10 +165,7 @@ SPECTACULAR_SETTINGS = {
 }
 
 # --- CORS ---
-CORS_ALLOWED_ORIGINS = os.environ.get(
-    'CORS_ALLOWED_ORIGINS',
-    'http://localhost:4200,http://localhost'
-).split(',')
+CORS_ALLOWED_ORIGINS = _env_list('CORS_ALLOWED_ORIGINS', 'http://localhost:4200,http://localhost')
 
 # --- i18n ---
 LANGUAGE_CODE = 'de'
@@ -188,10 +193,14 @@ if USE_S3:
     AWS_DEFAULT_ACL = None
     AWS_QUERYSTRING_AUTH = True
     AWS_S3_SIGNATURE_VERSION = 's3v4'
+    AWS_S3_ADDRESSING_STYLE = 'path'
+    # Öffentliche Basis-URL für signierte Download-Links (z. B. https://crm.example.de).
+    # Der Upload läuft weiter intern über AWS_S3_ENDPOINT_URL; Nginx leitet /<bucket>/ an MinIO weiter.
+    AWS_S3_PUBLIC_ENDPOINT_URL = os.environ.get('AWS_S3_PUBLIC_ENDPOINT_URL', '')
 
     STORAGES = {
         'default': {
-            'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
+            'BACKEND': 'config.storage.MinioStorage',
         },
         'staticfiles': {
             'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',

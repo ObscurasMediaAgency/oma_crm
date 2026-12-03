@@ -1,0 +1,72 @@
+# Production-Nginx (intern). TLS terminiert der vorgelagerte Edge-Proxy.
+# Template: ${AWS_STORAGE_BUCKET_NAME} wird beim Container-Start per envsubst ersetzt.
+
+# Echte Client-IP aus dem Edge-Proxy (Docker-Netze) übernehmen
+set_real_ip_from 10.0.0.0/8;
+set_real_ip_from 172.16.0.0/12;
+set_real_ip_from 192.168.0.0/16;
+real_ip_header X-Real-IP;
+
+map $http_x_forwarded_proto $forwarded_proto {
+    default $scheme;
+    ~*^https$ https;
+}
+
+upstream django {
+    server backend:8000;
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+    server_tokens off;
+    client_max_body_size 10M;
+
+    root /usr/share/nginx/html;
+
+    location /api/ {
+        proxy_pass http://django;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_read_timeout 120s;
+    }
+
+    location /admin/ {
+        proxy_pass http://django;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+
+    location = /health/ {
+        proxy_pass http://django;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+
+    location /static/ {
+        alias /app/staticfiles/;
+        expires 7d;
+    }
+
+    # Signierte MinIO-Download-Links (AWS_S3_PUBLIC_ENDPOINT_URL). Host muss erhalten bleiben,
+    # sonst passt die S3-Signatur nicht. Nur lesender Zugriff.
+    location /${AWS_STORAGE_BUCKET_NAME}/ {
+        limit_except GET HEAD { deny all; }
+        proxy_pass http://minio:9000;
+        proxy_set_header Host $host;
+        proxy_buffering off;
+    }
+
+    # Angular SPA
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

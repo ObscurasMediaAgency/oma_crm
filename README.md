@@ -251,71 +251,69 @@ Score > 3.5  →  Potenzial: NIEDRIG   🔴  (gut aufgestellt = wenig Bedarf)
 
 ## 🚢 Production Deployment
 
-### 1. Environment absichern
+Produktiv läuft das CRM unter **https://oma-crm.obscuras-media-agency.de** hinter dem Edge-Proxy
+`obscuras-media-agencyde-web` (Projekt `/opt/obscuras-media-agency.de`), der TLS terminiert.
+Der interne `oma_crm-nginx` (Angular-Build + Proxy zu Django/MinIO) hängt dafür im externen Docker-Netz `reverse-proxy`
+und öffnet keine Host-Ports.
+
+```
+Internet → Edge-Proxy :443 (TLS) → oma_crm-nginx :80 → backend:8000 / minio:9000 / Angular (statisch)
+```
+
+### 1. `.env` auf dem Server (`/opt/oma_crm/.env`)
 
 ```env
-DJANGO_SECRET_KEY=<generiere-mit: python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())">
-DJANGO_DEBUG=False
-DJANGO_ALLOWED_HOSTS=deine-domain.de,www.deine-domain.de
-POSTGRES_PASSWORD=<starkes-passwort-hier>
-CORS_ALLOWED_ORIGINS=https://deine-domain.de
+CRM_DOMAIN=oma-crm.obscuras-media-agency.de
+DJANGO_SECRET_KEY=<python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())">
+POSTGRES_PASSWORD=<bestehendes DB-Passwort – siehe Hinweis>
+REDIS_PASSWORD=<openssl rand -hex 32>
+MINIO_ROOT_USER=<…>
+MINIO_ROOT_PASSWORD=<…>
 ```
 
-### 2. Frontend für Production bauen
+`ALLOWED_HOSTS`, CSRF-/CORS-Origins, `FRONTEND_URL` und die öffentliche MinIO-URL werden in
+`docker-compose.prod.yml` aus `CRM_DOMAIN` abgeleitet. Alle übrigen Variablen (E-Mail, Sentry, Webshare …)
+werden per `env_file` an Backend und Celery durchgereicht.
 
-Im `docker-compose.yml` den Frontend-Service anpassen oder separat bauen:
+> **Hinweis:** `POSTGRES_PASSWORD` wirkt nur beim *ersten* Initialisieren des Volumes. Bei bestehendem Volume
+> das bisherige Passwort verwenden oder vorher per `ALTER USER oma_crm PASSWORD '…';` ändern.
+
+### 2. Stack starten / Updates deployen
 
 ```bash
-cd frontend
-npx ng build --configuration production
+cd /opt/oma_crm
+git pull
+docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
+docker compose -f docker-compose.prod.yml exec backend python manage.py check --deploy
 ```
 
-Die Build-Artefakte aus `dist/` über Nginx ausliefern.
+Migrationen und `collectstatic` laufen beim Start des Backends automatisch.
 
-### 3. SSL/TLS mit Let's Encrypt
+### 3. Edge-Proxy einbinden
 
-```nginx
-server {
-    listen 443 ssl;
-    server_name deine-domain.de;
+Die vHost-Dateien liegen in [`deploy/edge/`](deploy/edge/) und werden im Compose-File des Edge-Proxys
+als Datei-Mount eingehängt (analog `ai-agents.conf`):
 
-    ssl_certificate     /etc/letsencrypt/live/deine-domain.de/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/deine-domain.de/privkey.pem;
+1. `oma-crm.http.conf` (ACME-Challenge + Redirect) einhängen, Edge neu erstellen, Zertifikat per Webroot holen.
+2. Erst danach `oma-crm.https.conf` einhängen (sonst startet der Edge-Nginx ohne Zertifikat nicht → alle Sites down).
 
-    location / {
-        root /app/frontend/dist/browser;
-        try_files $uri $uri/ /index.html;
-    }
+> Datei-Mounts zeigen auf den Inode: Nach Änderungen an diesen Dateien (z. B. durch `git pull`)
+> `docker restart obscuras-media-agencyde-web-1` statt nur `nginx -s reload`.
 
-    location /api/ {
-        proxy_pass http://backend:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
+### 4. Datei-Downloads (MinIO)
 
-    location /static/ {
-        alias /app/staticfiles/;
-    }
-}
-```
+Signierte Download-Links werden für `https://<CRM_DOMAIN>/<bucket>/…` erzeugt (`AWS_S3_PUBLIC_ENDPOINT_URL`);
+`oma_crm-nginx` leitet `/<bucket>/` nur lesend an MinIO weiter. Die MinIO-Konsole ist nur lokal erreichbar:
+`ssh -L 9011:127.0.0.1:9011 <server>` → http://localhost:9011
 
-### 4. Datenbank-Backups
+### 5. Datenbank-Backups
 
 ```bash
 # Backup erstellen
-docker compose exec db pg_dump -U oma_crm oma_crm > backup_$(date +%Y%m%d).sql
+docker compose -f docker-compose.prod.yml exec -T db pg_dump -U oma_crm oma_crm > backup_$(date +%Y%m%d).sql
 
 # Backup wiederherstellen
-docker compose exec -T db psql -U oma_crm oma_crm < backup_20260416.sql
-```
-
-### 5. Updates deployen
-
-```bash
-git pull origin main
-docker compose down
-docker compose up --build -d
-docker compose exec backend python manage.py migrate --noinput
+docker compose -f docker-compose.prod.yml exec -T db psql -U oma_crm oma_crm < backup_20260416.sql
 ```
 
 ---

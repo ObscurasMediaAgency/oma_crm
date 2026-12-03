@@ -1,0 +1,166 @@
+# ============================================
+#  OMA CRM — Production
+#  docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
+#
+#  TLS + Domain-Routing übernimmt der Edge-Proxy (obscuras-media-agencyde-web)
+#  über das externe Netz "reverse-proxy". Es werden keine Host-Ports geöffnet
+#  (Ausnahme: MinIO-Konsole nur auf 127.0.0.1, Zugriff per SSH-Tunnel).
+# ============================================
+name: oma_crm
+
+x-backend: &backend
+  image: oma_crm-backend:latest
+  build: ./backend
+  restart: unless-stopped
+  networks:
+    - oma_crm_net
+  env_file: .env
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  environment: &backend-env
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY fehlt}
+    DJANGO_DEBUG: "False"
+    DJANGO_ALLOWED_HOSTS: ${CRM_DOMAIN:?CRM_DOMAIN fehlt}
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://${CRM_DOMAIN}
+    CORS_ALLOWED_ORIGINS: https://${CRM_DOMAIN}
+    FRONTEND_URL: https://${CRM_DOMAIN}
+    POSTGRES_DB: ${POSTGRES_DB:-oma_crm}
+    POSTGRES_USER: ${POSTGRES_USER:-oma_crm}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+    POSTGRES_HOST: db
+    POSTGRES_PORT: 5432
+    REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD fehlt}@redis:6379/0
+    USE_S3: "True"
+    AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?MINIO_ROOT_USER fehlt}
+    AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD fehlt}
+    AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-oma-crm-media}
+    AWS_S3_ENDPOINT_URL: http://minio:9000
+    AWS_S3_PUBLIC_ENDPOINT_URL: https://${CRM_DOMAIN}
+
+networks:
+  oma_crm_net:
+    name: oma_crm_net
+    driver: bridge
+  reverse-proxy:
+    external: true
+    name: reverse-proxy
+
+services:
+  db:
+    container_name: oma_crm-postgres
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks:
+      - oma_crm_net
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-oma_crm}
+      POSTGRES_USER: ${POSTGRES_USER:-oma_crm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+    volumes:
+      - oma_crm_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oma_crm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    container_name: oma_crm-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - oma_crm_net
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD fehlt}
+    command: sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 128mb --maxmemory-policy allkeys-lru'
+    volumes:
+      - oma_crm_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    <<: *backend
+    container_name: oma_crm-python
+    volumes:
+      - oma_crm_static_files:/app/staticfiles
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120 --access-logfile -"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/health/', headers={'Host': '${CRM_DOMAIN}'}), timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  celery-worker:
+    <<: *backend
+    container_name: oma_crm-celery-worker
+    command: celery -A config worker --loglevel=info --concurrency=2
+
+  celery-beat:
+    <<: *backend
+    container_name: oma_crm-celery-beat
+    command: celery -A config beat --loglevel=info --schedule /tmp/celerybeat-schedule
+
+  minio:
+    container_name: oma_crm-minio
+    image: minio/minio:latest
+    restart: unless-stopped
+    networks:
+      - oma_crm_net
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER fehlt}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD fehlt}
+    volumes:
+      - oma_crm_minio_data:/data
+    ports:
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9011}:9001"
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  nginx:
+    container_name: oma_crm-nginx
+    image: oma_crm-nginx:latest
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    restart: unless-stopped
+    networks:
+      - oma_crm_net
+      - reverse-proxy
+    depends_on:
+      backend:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-oma-crm-media}
+    volumes:
+      - oma_crm_static_files:/app/staticfiles:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/index.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  oma_crm_postgres_data:
+    name: oma_crm_postgres_data
+  oma_crm_redis_data:
+    name: oma_crm_redis_data
+  oma_crm_minio_data:
+    name: oma_crm_minio_data
+  oma_crm_static_files:
+    name: oma_crm_static_files

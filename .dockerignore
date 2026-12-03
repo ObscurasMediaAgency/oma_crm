@@ -1,0 +1,7 @@
+# Nur für Builds mit Repo-Root als Kontext (nginx/Dockerfile)
+*
+!frontend
+!nginx
+frontend/node_modules
+frontend/dist
+frontend/.angular

@@ -20,7 +20,7 @@ x-backend: &backend
       condition: service_healthy
     redis:
       condition: service_healthy
-  environment: &backend-env
+  environment:
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY fehlt}
     DJANGO_DEBUG: "False"
     DJANGO_ALLOWED_HOSTS: ${CRM_DOMAIN:?CRM_DOMAIN fehlt}

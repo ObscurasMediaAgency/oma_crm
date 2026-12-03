@@ -5,32 +5,102 @@
 // custom components at https://material.angular.dev/guide/theming
 @use '@angular/material' as mat;
 
-html {
-  height: 100%;
+// Design-Tokens: Hell- und Dunkelmodus. Kontraste sind so gewählt, dass Text
+// im Dunkelmodus mindestens WCAG AA (4.5:1) auf den Flächen erreicht.
+$crm-light: (
+  bg: #f4f5fb,
+  glow: rgba(109, 74, 255, 0.10),
+  surface: #ffffff,
+  surface-raised: #f7f8fc,
+  border: rgba(20, 24, 45, 0.08),
+  text: #171a2b,
+  text-muted: #5a6078,
+  accent: #6d4aff,
+  accent-soft: rgba(109, 74, 255, 0.10),
+  success: #15803d,
+  success-soft: #dcfce7,
+  warning: #92400e,
+  warning-soft: #fef3c7,
+  danger: #b91c1c,
+  danger-soft: #fee2e2,
+  neutral: #4b5160,
+  neutral-soft: #e9ebf2,
+  shadow: "0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.06)",
+);
+
+$crm-dark: (
+  bg: #0b0d14,
+  glow: rgba(124, 92, 255, 0.16),
+  surface: #141827,
+  surface-raised: #1b2033,
+  border: rgba(255, 255, 255, 0.08),
+  text: #eef0f7,
+  text-muted: #b4bccf,
+  accent: #a78bfa,
+  accent-soft: rgba(167, 139, 250, 0.14),
+  success: #4ade80,
+  success-soft: rgba(74, 222, 128, 0.14),
+  warning: #fbbf24,
+  warning-soft: rgba(251, 191, 36, 0.14),
+  danger: #f87171,
+  danger-soft: rgba(248, 113, 113, 0.14),
+  neutral: #cbd2e1,
+  neutral-soft: rgba(255, 255, 255, 0.08),
+  shadow: "0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35)",
+);
+
+@mixin crm-tokens($tokens) {
+  @each $name, $value in $tokens {
+    --crm-#{$name}: #{$value};
+  }
+}
+
+// Material-Systemvariablen auf die App-Tokens abbilden, damit Material-Komponenten mitziehen.
+@mixin crm-sys-map {
+  --mat-sys-surface: var(--crm-surface);
+  --mat-sys-surface-container: var(--crm-surface);
+  --mat-sys-surface-container-high: var(--crm-surface-raised);
+  --mat-sys-surface-container-highest: var(--crm-surface-raised);
+  --mat-sys-on-surface: var(--crm-text);
+  --mat-sys-on-surface-variant: var(--crm-text-muted);
+  --mat-sys-outline-variant: var(--crm-border);
+}
+
+@mixin crm-material-theme($type) {
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
+        theme-type: $type,
+        primary: mat.$violet-palette,
+        tertiary: mat.$cyan-palette,
       ),
-      typography: Roboto,
+      typography: Inter,
       density: 0,
     )
   );
 }
 
-body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
+html {
+  height: 100%;
+  @include crm-material-theme(light);
+}
 
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+body {
+  // Default the application to a light color theme; the `dark-theme` class
+  // (toggled by ThemeService) switches to the dark variant below.
+  color-scheme: light;
+  @include crm-tokens($crm-light);
+  @include crm-sys-map;
+
   font: var(--mat-sys-body-medium);
+  color: var(--crm-text);
+  background-color: var(--crm-bg);
+  background-image: radial-gradient(
+    1200px 600px at 0% -10%,
+    var(--crm-glow),
+    transparent 70%
+  );
+  background-attachment: fixed;
 
   // Reset the user agent margin.
   margin: 0;
@@ -40,19 +110,54 @@ body {
 
   &.dark-theme {
     color-scheme: dark;
-    @include mat.theme(
-      (
-        color: (
-          theme-type: dark,
-          primary: mat.$azure-palette,
-          tertiary: mat.$blue-palette,
-        ),
-        typography: Roboto,
-        density: 0,
-      )
-    );
-    background-color: var(--mat-sys-surface);
-    color: var(--mat-sys-on-surface);
+    @include crm-material-theme(dark);
+    @include crm-tokens($crm-dark);
+    @include crm-sys-map;
   }
+}
+
+// Gemeinsame Oberflächen-Optik für Karten, Tabellen und Buttons in allen Seiten.
+.mat-mdc-card {
+  background: var(--crm-surface);
+  border: 1px solid var(--crm-border);
+  border-radius: 16px;
+  box-shadow: var(--crm-shadow);
+  color: var(--crm-text);
+}
+
+.mat-mdc-table {
+  background: transparent;
+}
+
+.mat-mdc-header-cell {
+  color: var(--crm-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html body .mat-mdc-button-base {
+  border-radius: 12px;
+  letter-spacing: 0.01em;
+}
+
+// Status-Badges: `crm-badge` plus einer der Varianten (success, warning, danger, accent).
+.crm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--crm-neutral-soft);
+  color: var(--crm-neutral);
+
+  &.success { background: var(--crm-success-soft); color: var(--crm-success); }
+  &.warning { background: var(--crm-warning-soft); color: var(--crm-warning); }
+  &.danger { background: var(--crm-danger-soft); color: var(--crm-danger); }
+  &.accent { background: var(--crm-accent-soft); color: var(--crm-accent); }
 }
 /* You can add global styles to this file, and also import other style files */

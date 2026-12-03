@@ -115,9 +115,9 @@ import { AuthService } from '../../services/auth.service';
     .vorlage-card { cursor: default; }
     .vorlage-header { display: flex; justify-content: space-between; align-items: center; }
     .vorlage-actions { display: flex; gap: 0.25rem; }
-    .vorlage-betreff { font-size: 0.85rem; opacity: 0.7; margin: 0.25rem 0; }
-    .vorlage-text { font-size: 0.85rem; white-space: pre-wrap; opacity: 0.6; max-height: 100px; overflow: hidden; }
-    .no-data { text-align: center; opacity: 0.4; padding: 2rem; }
+    .vorlage-betreff { font-size: 0.85rem; color: var(--crm-text-muted); margin: 0.25rem 0; }
+    .vorlage-text { font-size: 0.85rem; white-space: pre-wrap; color: var(--crm-text-muted); max-height: 100px; overflow: hidden; }
+    .no-data { text-align: center; color: var(--crm-text-muted); padding: 2rem; }
   `]
 })
 export class EmailVorlagenComponent implements OnInit {

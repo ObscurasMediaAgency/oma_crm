@@ -124,13 +124,14 @@ import { LeadDetailDialogComponent } from '../../components/lead-detail-dialog/l
       gap: 0.5rem;
       padding: 0.75rem;
       border-top: 3px solid;
-      background: rgba(0,0,0,0.03);
+      background: var(--crm-surface-raised);
       border-radius: 8px 8px 0 0;
       font-weight: 600;
     }
     .column-title { flex: 1; }
     .column-count {
-      background: rgba(0,0,0,0.08);
+      background: var(--crm-accent-soft);
+      color: var(--crm-accent);
       border-radius: 12px;
       padding: 0.1rem 0.5rem;
       font-size: 0.8rem;
@@ -138,7 +139,7 @@ import { LeadDetailDialogComponent } from '../../components/lead-detail-dialog/l
 
     .column-body {
       flex: 1;
-      background: rgba(0,0,0,0.02);
+      background: var(--crm-surface-raised);
       border-radius: 0 0 8px 8px;
       padding: 0.5rem;
       min-height: 100px;
@@ -150,6 +151,7 @@ import { LeadDetailDialogComponent } from '../../components/lead-detail-dialog/l
       transition: box-shadow 0.2s;
     }
     .lead-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    :host-context(body.dark-theme) .lead-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
 
     .card-header {
       display: flex;
@@ -166,7 +168,7 @@ import { LeadDetailDialogComponent } from '../../components/lead-detail-dialog/l
       gap: 0.15rem;
       margin-top: 0.5rem;
       font-size: 0.8rem;
-      opacity: 0.7;
+      color: var(--crm-text-muted);
     }
     .card-meta span { display: flex; align-items: center; gap: 0.25rem; }
 
@@ -185,22 +187,22 @@ import { LeadDetailDialogComponent } from '../../components/lead-detail-dialog/l
       font-size: 0.7rem;
       font-weight: 600;
     }
-    .potenzial-hoch { background: #c8e6c9; color: #1b5e20; }
-    .potenzial-mittel { background: #fff9c4; color: #f57f17; }
-    .potenzial-niedrig { background: #e0e0e0; color: #616161; }
+    .potenzial-hoch { background: var(--crm-success-soft); color: var(--crm-success); }
+    .potenzial-mittel { background: var(--crm-warning-soft); color: var(--crm-warning); }
+    .potenzial-niedrig { background: var(--crm-surface-raised); color: var(--crm-text-muted); }
 
     .assignee {
       display: flex;
       align-items: center;
       gap: 0.2rem;
       font-size: 0.75rem;
-      opacity: 0.7;
+      color: var(--crm-text-muted);
     }
 
     .empty-column {
       text-align: center;
       padding: 2rem 1rem;
-      opacity: 0.3;
+      color: var(--crm-text-muted);
       font-size: 0.85rem;
     }
 

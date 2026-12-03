@@ -368,24 +368,24 @@ import { RouterLink } from '@angular/router';
     .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .stat-card { text-align: center; }
     .stat-value { font-size: 2rem; font-weight: 700; }
-    .stat-label { color: rgba(0,0,0,0.54); font-size: 0.85rem; }
+    .stat-label { color: var(--crm-text-muted); font-size: 0.85rem; }
     .tab-content { padding: 24px 0; }
     .form-row { display: flex; gap: 16px; flex-wrap: wrap; }
     .form-row mat-form-field { flex: 1; min-width: 180px; }
     .options-row { display: flex; gap: 24px; margin: 12px 0 20px; }
     .full-width { width: 100%; }
     .hidden { display: none; }
-    .error-text { color: #c62828; }
-    .badge { background: #e53935; color: white; border-radius: 12px; padding: 2px 8px; font-size: 0.75rem; margin-left: 8px; }
-    .status-ausstehend { color: #9e9e9e; }
-    .status-laeuft { color: #1565c0; }
-    .status-abgeschlossen { color: #2e7d32; }
-    .status-fehlgeschlagen { color: #c62828; }
+    .error-text { color: var(--crm-danger); }
+    .badge { background: var(--crm-danger); color: white; border-radius: 12px; padding: 2px 8px; font-size: 0.75rem; margin-left: 8px; }
+    .status-ausstehend { color: var(--crm-text-muted); }
+    .status-laeuft { color: var(--crm-accent); }
+    .status-abgeschlossen { color: var(--crm-success); }
+    .status-fehlgeschlagen { color: var(--crm-danger); }
     .schedule-form { margin-bottom: 24px; }
-    .opt-pending mat-icon { color: #f9a825; }
-    .opt-confirmed mat-icon { color: #2e7d32; }
-    .opt-denied mat-icon { color: #c62828; }
-    .opt-expired mat-icon { color: #9e9e9e; }
+    .opt-pending mat-icon { color: var(--crm-warning); }
+    .opt-confirmed mat-icon { color: var(--crm-success); }
+    .opt-denied mat-icon { color: var(--crm-danger); }
+    .opt-expired mat-icon { color: var(--crm-text-muted); }
     mat-card-content { display: flex; flex-direction: column; align-items: center; }
   `],
 })

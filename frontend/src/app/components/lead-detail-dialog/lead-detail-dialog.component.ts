@@ -354,13 +354,13 @@ import { IntegrationService } from '../../services/integration.service';
       padding: 0.4rem 0.75rem;
       border: 2px solid transparent;
       border-radius: 20px;
-      background: rgba(0,0,0,0.04);
+      background: var(--crm-surface-raised);
       cursor: pointer;
       font-size: 0.8rem;
       transition: all 0.2s;
     }
-    .stage-btn:hover { background: rgba(0,0,0,0.08); }
-    .stage-btn.active { background: rgba(0,0,0,0.06); font-weight: 600; }
+    .stage-btn:hover { background: var(--crm-accent-soft); }
+    .stage-btn.active { background: var(--crm-accent-soft); color: var(--crm-accent); font-weight: 600; }
     .stage-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
     .detail-grid {
@@ -369,8 +369,8 @@ import { IntegrationService } from '../../services/integration.service';
       gap: 0.75rem 2rem;
     }
     .detail-item { display: flex; flex-direction: column; }
-    .label { font-size: 0.75rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 0.05em; }
-    .detail-item a { color: #1976d2; text-decoration: none; }
+    .label { font-size: 0.75rem; color: var(--crm-text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .detail-item a { color: var(--crm-accent); text-decoration: none; }
 
     .score-badge {
       padding: 0.15rem 0.5rem;
@@ -379,9 +379,9 @@ import { IntegrationService } from '../../services/integration.service';
       font-size: 0.85rem;
       display: inline-block;
     }
-    .score-low { background: #e8f5e9; color: #2e7d32; }
-    .score-mid { background: #fff3e0; color: #e65100; }
-    .score-high { background: #efebe9; color: #795548; }
+    .score-low { background: var(--crm-success-soft); color: var(--crm-success); }
+    .score-mid { background: var(--crm-warning-soft); color: var(--crm-warning); }
+    .score-high { background: var(--crm-accent-soft); color: var(--crm-accent); }
 
     .potenzial-chip {
       padding: 0.15rem 0.6rem;
@@ -391,9 +391,9 @@ import { IntegrationService } from '../../services/integration.service';
       vertical-align: middle;
       margin-left: 0.5rem;
     }
-    .potenzial-hoch { background: #c8e6c9; color: #1b5e20; }
-    .potenzial-mittel { background: #fff9c4; color: #f57f17; }
-    .potenzial-niedrig { background: #e0e0e0; color: #616161; }
+    .potenzial-hoch { background: var(--crm-success-soft); color: var(--crm-success); }
+    .potenzial-mittel { background: var(--crm-warning-soft); color: var(--crm-warning); }
+    .potenzial-niedrig { background: var(--crm-surface-raised); color: var(--crm-text-muted); }
 
     .divider { margin: 1rem 0; }
 
@@ -405,10 +405,10 @@ import { IntegrationService } from '../../services/integration.service';
 
     .kommentar-input { display: flex; gap: 0.5rem; align-items: flex-start; }
     .kommentare-list { max-height: 250px; overflow-y: auto; }
-    .kommentar {
+    .kommentar, .analyse-card {
       padding: 0.75rem;
       border-radius: 8px;
-      background: rgba(0,0,0,0.03);
+      background: var(--crm-surface-raised);
       margin-bottom: 0.5rem;
     }
     .kommentar-header {
@@ -417,7 +417,7 @@ import { IntegrationService } from '../../services/integration.service';
       gap: 0.5rem;
       font-size: 0.85rem;
     }
-    .kommentar-date { opacity: 0.5; font-size: 0.75rem; }
+    .kommentar-date, .aktivitaet-date, .analyse-date { color: var(--crm-text-muted); font-size: 0.75rem; }
     .kommentar-delete { margin-left: auto; }
     .kommentar-delete mat-icon { font-size: 16px; width: 16px; height: 16px; }
     .kommentar-text { margin: 0.25rem 0 0; font-size: 0.9rem; white-space: pre-wrap; }
@@ -429,67 +429,60 @@ import { IntegrationService } from '../../services/integration.service';
       padding: 0.5rem;
       border-radius: 8px;
       margin-bottom: 0.25rem;
-      background: rgba(0,0,0,0.02);
+      background: var(--crm-surface-raised);
     }
-    .aufgabe-item.erledigt, .wv-item.erledigt { opacity: 0.5; text-decoration: line-through; }
+    .aufgabe-item.erledigt, .wv-item.erledigt { color: var(--crm-text-muted); text-decoration: line-through; }
     .aufgabe-info, .wv-info { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
-    .aufgabe-deadline { font-size: 0.75rem; opacity: 0.6; display: flex; align-items: center; gap: 0.2rem; }
+    .aufgabe-deadline { font-size: 0.75rem; color: var(--crm-text-muted); display: flex; align-items: center; gap: 0.2rem; }
     .status-select { width: 120px; }
     .mini-icon { font-size: 14px; width: 14px; height: 14px; }
 
     .rendered-email {
-      border: 1px solid rgba(0,0,0,0.1);
+      border: 1px solid var(--crm-border);
       border-radius: 8px;
       padding: 1rem;
     }
-    .email-betreff { margin-bottom: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid rgba(0,0,0,0.08); }
+    .email-betreff { margin-bottom: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--crm-border); }
     .email-text { white-space: pre-wrap; font-size: 0.9rem; }
 
     .aktivitaet-item {
       padding: 0.5rem;
-      border-left: 3px solid rgba(0,0,0,0.1);
+      border-left: 3px solid var(--crm-accent);
       margin-bottom: 0.5rem;
       margin-left: 0.5rem;
     }
     .aktivitaet-header { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
-    .aktivitaet-date { opacity: 0.5; font-size: 0.75rem; }
     .aktivitaet-typ {
       display: inline-block;
       font-size: 0.7rem;
       padding: 0.1rem 0.4rem;
       border-radius: 4px;
-      background: rgba(0,0,0,0.06);
+      background: var(--crm-accent-soft);
+      color: var(--crm-accent);
       margin-top: 0.2rem;
     }
-    .aktivitaet-text { margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.8; }
+    .aktivitaet-text { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--crm-text-muted); }
 
-    .no-data { opacity: 0.4; text-align: center; padding: 1rem; }
+    .no-data { color: var(--crm-text-muted); text-align: center; padding: 1rem; }
 
     .scan-actions { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
-    .analyse-card {
-      padding: 0.75rem;
-      border-radius: 8px;
-      background: rgba(0,0,0,0.03);
-      margin-bottom: 0.5rem;
-    }
     .analyse-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 0.5rem;
     }
-    .analyse-date { opacity: 0.5; font-size: 0.75rem; }
     .analyse-checks {
       display: flex;
       gap: 1rem;
       flex-wrap: wrap;
       span { display: flex; align-items: center; gap: 0.25rem; font-size: 0.85rem; }
     }
-    .check-ok { color: #2e7d32; }
-    .check-fail { color: #c62828; }
-    .ladezeit { color: #1565c0; }
-    .analyse-error { color: #c62828; display: flex; align-items: center; gap: 0.25rem; }
-    .seo-info { margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.8; }
+    .check-ok { color: var(--crm-success); }
+    .check-fail { color: var(--crm-danger); }
+    .ladezeit { color: var(--crm-accent); }
+    .analyse-error { color: var(--crm-danger); display: flex; align-items: center; gap: 0.25rem; }
+    .seo-info { margin-top: 0.5rem; font-size: 0.85rem; color: var(--crm-text-muted); }
   `]
 })
 export class LeadDetailDialogComponent implements OnInit {

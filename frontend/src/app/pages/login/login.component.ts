@@ -55,7 +55,7 @@ import { AuthService } from '../../services/auth.service';
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      background: #f5f5f5;
+      background: var(--crm-bg);
     }
     .login-card {
       width: 100%;
@@ -64,7 +64,7 @@ import { AuthService } from '../../services/auth.service';
     }
     .full-width { width: 100%; }
     .error {
-      color: #f44336;
+      color: var(--crm-danger);
       margin-bottom: 1rem;
       text-align: center;
     }

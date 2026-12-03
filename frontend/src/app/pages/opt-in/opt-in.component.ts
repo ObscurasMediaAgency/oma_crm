@@ -52,15 +52,15 @@ import { OptInResult } from '../../models/interfaces';
   styles: [`
     .opt-in-container {
       display: flex; justify-content: center; align-items: center;
-      min-height: 80vh; padding: 24px; background: #f5f5f5;
+      min-height: 80vh; padding: 24px; background: var(--crm-bg);
     }
     .opt-in-card { max-width: 500px; width: 100%; }
     .center { text-align: center; padding: 32px 16px; }
     .center mat-icon { font-size: 64px; width: 64px; height: 64px; margin-bottom: 16px; }
-    .success mat-icon { color: #2e7d32; }
-    .error mat-icon { color: #c62828; }
+    .success mat-icon { color: var(--crm-success); }
+    .error mat-icon { color: var(--crm-danger); }
     h2 { margin: 8px 0; }
-    p { color: rgba(0,0,0,0.6); }
+    p { color: var(--crm-text-muted); }
   `],
 })
 export class OptInComponent implements OnInit {

@@ -43,10 +43,10 @@ import { Benachrichtigung } from '../../models/interfaces';
     .notif-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; }
     .notif-content { display: flex; flex-direction: column; line-height: 1.3; }
     .notif-title { font-weight: 500; font-size: 13px; }
-    .notif-msg { font-size: 12px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
-    .notif-time { font-size: 11px; opacity: 0.5; }
-    .notif-empty { padding: 16px; text-align: center; opacity: 0.6; }
-    :host ::ng-deep .unread { background: rgba(33, 150, 243, 0.08); }
+    .notif-msg { font-size: 12px; color: var(--crm-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+    .notif-time { font-size: 11px; color: var(--crm-text-muted); }
+    .notif-empty { padding: 16px; text-align: center; color: var(--crm-text-muted); }
+    :host ::ng-deep .unread { background: var(--crm-accent-soft); }
   `]
 })
 export class NotificationBellComponent implements OnInit {

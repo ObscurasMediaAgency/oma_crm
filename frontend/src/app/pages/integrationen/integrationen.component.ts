@@ -312,7 +312,7 @@ import { environment } from '../../../environments/environment';
       margin-bottom: 16px;
     }
     .tab-description {
-      color: rgba(0,0,0,.6);
+      color: var(--crm-text-muted);
       max-width: 600px;
       margin: 0;
     }
@@ -329,14 +329,14 @@ import { environment } from '../../../environments/environment';
       text-align: center;
       padding: 48px 24px;
       mat-icon { font-size: 48px; width: 48px; height: 48px; opacity: 0.3; }
-      p { color: rgba(0,0,0,.5); }
+      p { color: var(--crm-text-muted); }
     }
     .url-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
     .key-cell {
       display: flex;
       align-items: center;
       gap: 4px;
-      code { font-size: 12px; background: rgba(0,0,0,.05); padding: 2px 6px; border-radius: 4px; }
+      code { font-size: 12px; background: var(--crm-surface-raised); padding: 2px 6px; border-radius: 4px; }
     }
     .logs-card { margin-top: 16px; }
     .api-links {
@@ -350,7 +350,7 @@ import { environment } from '../../../environments/environment';
       h3 { margin-top: 16px; }
       code {
         display: block;
-        background: rgba(0,0,0,.05);
+        background: var(--crm-surface-raised);
         padding: 8px 12px;
         border-radius: 4px;
         margin: 8px 0;

@@ -84,22 +84,22 @@ import { ImportResult } from '../../models/interfaces';
   `,
   styles: [`
     .import-area {
-      border: 2px dashed #ccc;
+      border: 2px dashed color-mix(in srgb, var(--crm-text-muted) 45%, transparent);
       border-radius: 12px;
       padding: 2rem;
       text-align: center;
       cursor: pointer;
       transition: border-color 0.2s, background 0.2s;
     }
-    .import-area.drag-over { border-color: #3f51b5; background: rgba(63, 81, 181, 0.04); }
+    .import-area.drag-over { border-color: var(--crm-accent); background: var(--crm-accent-soft); }
     .upload-icon, .file-icon { font-size: 48px; width: 48px; height: 48px; opacity: 0.4; }
-    .hint { font-size: 0.8rem; opacity: 0.5; }
+    .hint { font-size: 0.8rem; color: var(--crm-text-muted); }
     .progress { margin-top: 1rem; }
     .result { margin-top: 1rem; }
-    .result-success { display: flex; align-items: center; gap: 0.5rem; color: #4caf50; font-weight: 600; }
-    .result-errors { margin-top: 0.5rem; color: #f44336; }
+    .result-success { display: flex; align-items: center; gap: 0.5rem; color: var(--crm-success); font-weight: 600; }
+    .result-errors { margin-top: 0.5rem; color: var(--crm-danger); }
     .result-errors ul { font-size: 0.85rem; max-height: 150px; overflow-y: auto; }
-    .format-info { margin-top: 1.5rem; padding: 1rem; background: rgba(0,0,0,0.03); border-radius: 8px; }
+    .format-info { margin-top: 1.5rem; padding: 1rem; background: var(--crm-surface-raised); border-radius: 8px; }
     .format-info h4 { margin: 0 0 0.5rem; font-size: 0.85rem; }
     .format-info code { font-size: 0.7rem; word-break: break-all; }
   `]

@@ -10,6 +10,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { Chart } from 'chart.js';
+import { ThemeService } from '../../services/theme.service';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -325,7 +327,16 @@ export class AnalyticsComponent implements OnInit {
     private leadService: LeadService,
     private snackBar: MatSnackBar,
     private dialog: MatDialog,
-  ) {}
+    private theme: ThemeService,
+  ) {
+    this.applyChartTheme();
+  }
+
+  private applyChartTheme(): void {
+    const dark = this.theme.isDark();
+    Chart.defaults.color = dark ? '#b4bccf' : '#5a6078';
+    Chart.defaults.borderColor = dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(20, 24, 45, 0.08)';
+  }
 
   ngOnInit(): void {
     this.loadAll();

@@ -175,18 +175,18 @@ import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
     .lead-form { display: flex; flex-direction: column; gap: 0.5rem; min-width: 500px; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     .form-row.three-col { grid-template-columns: 1fr 1fr 1fr; }
-    h3 { margin: 0.5rem 0; opacity: 0.6; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    h3 { margin: 0.5rem 0; color: var(--crm-text-muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; }
     mat-form-field { width: 100%; }
     .duplicate-warning {
       display: flex;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
-      background: #fff3e0;
-      border-left: 4px solid #ff9800;
+      background: var(--crm-warning-soft);
+      border-left: 4px solid var(--crm-warning);
       border-radius: 4px;
       margin-bottom: 0.5rem;
     }
-    .duplicate-warning mat-icon { color: #ff9800; margin-top: 2px; }
+    .duplicate-warning mat-icon { color: var(--crm-warning); margin-top: 2px; }
     .duplicate-warning ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
     .duplicate-warning li { font-size: 0.85rem; }
   `]

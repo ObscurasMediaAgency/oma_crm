@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { BulkResult, DuplicateResult, ImportResult, Kommentar, Lead, LeadStats, PaginatedResponse, PipelineSummary, Aktivitaet, RenderedEmail, ScoreVerteilung, TrendPunkt, BranchenAnalyse, RegionalDaten, ConversionStufe, GespeicherterFilter } from '../models/interfaces';
 import { LoggingService } from './logging.service';
@@ -190,7 +190,9 @@ export class LeadService {
   private readonly filterUrl = `${environment.apiUrl}/gespeicherte-filter`;
 
   getGespeicherteFilter(): Observable<GespeicherterFilter[]> {
-    return this.http.get<GespeicherterFilter[]>(`${this.filterUrl}/`);
+    return this.http.get<PaginatedResponse<GespeicherterFilter>>(`${this.filterUrl}/`).pipe(
+      map(res => res.results),
+    );
   }
 
   saveFilter(filter: Partial<GespeicherterFilter>): Observable<GespeicherterFilter> {

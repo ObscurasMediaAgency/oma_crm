@@ -192,7 +192,7 @@ import { SaveFilterDialogComponent } from './save-filter-dialog.component';
                   </canvas>
                 }
               </div>
-              <table mat-table [dataSource]="regionalDaten.slice(0, 20)" class="regional-table">
+              <table mat-table [dataSource]="regionalTop20" class="regional-table">
                 <ng-container matColumnDef="ort">
                   <th mat-header-cell *matHeaderCellDef>Stadt</th>
                   <td mat-cell *matCellDef="let r">{{ r.ort }}</td>
@@ -261,6 +261,7 @@ export class AnalyticsComponent implements OnInit {
 
   // Data
   regionalDaten: RegionalDaten[] = [];
+  regionalTop20: RegionalDaten[] = [];
 
   // Score Doughnut
   scoreChartData: ChartConfiguration<'doughnut'>['data'] = {
@@ -390,8 +391,9 @@ export class AnalyticsComponent implements OnInit {
     this.leadService.getRegionalDaten().subscribe({
       next: (data) => {
         this.regionalDaten = data;
+        this.regionalTop20 = data.slice(0, 20);
         this.maxRegionalCount = Math.max(...data.map(d => d.count), 1);
-        const top20 = data.slice(0, 20);
+        const top20 = this.regionalTop20;
         this.regionalChartData = {
           ...this.regionalChartData,
           labels: top20.map(d => d.ort),

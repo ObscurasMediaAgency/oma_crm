@@ -20,16 +20,16 @@ import { OptInResult } from '../../models/interfaces';
             <p>Wird verarbeitet...</p>
           </div>
 
-          <div *ngIf="!loading && result?.success" class="center success">
+          <div *ngIf="!loading && result && result.success" class="center success">
             <mat-icon>{{ action === 'bestaetigen' ? 'check_circle' : 'info' }}</mat-icon>
             <h2 *ngIf="action === 'bestaetigen'">Vielen Dank!</h2>
             <h2 *ngIf="action === 'ablehnen'">Abmeldung erfolgreich</h2>
             <p *ngIf="action === 'bestaetigen'">
-              Ihre Kontaktfreigabe für <strong>{{ result?.firmenname }}</strong> wurde bestätigt.
+              Ihre Kontaktfreigabe für <strong>{{ result.firmenname }}</strong> wurde bestätigt.
               Wir werden Sie in Kürze kontaktieren.
             </p>
             <p *ngIf="action === 'ablehnen'">
-              Ihre Daten für <strong>{{ result?.firmenname }}</strong> wurden entfernt.
+              Ihre Daten für <strong>{{ result.firmenname }}</strong> wurden entfernt.
               Sie werden keine weiteren Nachrichten erhalten.
             </p>
           </div>

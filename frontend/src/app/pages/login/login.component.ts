@@ -19,9 +19,10 @@ import { AuthService } from '../../services/auth.service';
   ],
   template: `
     <div class="login-wrapper">
+      <img class="login-logo" src="/logo.png" alt="OBSCURAS Logo" />
       <mat-card class="login-card">
         <mat-card-header>
-          <mat-card-title>OBSCURAS CRM – Anmelden</mat-card-title>
+          <mat-card-title>OMA CRM – Anmelden</mat-card-title>
         </mat-card-header>
         <mat-card-content>
           @if (error()) {
@@ -36,7 +37,7 @@ import { AuthService } from '../../services/auth.service';
               <mat-label>Passwort</mat-label>
               <input matInput type="password" [(ngModel)]="password" name="password" required />
             </mat-form-field>
-            <button mat-raised-button color="primary" type="submit" class="full-width"
+            <button mat-flat-button color="primary" type="submit" class="full-width"
                     [disabled]="loading()">
               @if (loading()) {
                 <mat-spinner diameter="20"></mat-spinner>
@@ -52,10 +53,16 @@ import { AuthService } from '../../services/auth.service';
   styles: [`
     .login-wrapper {
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
       background: var(--crm-bg);
+    }
+    .login-logo {
+      width: 120px;
+      height: auto;
+      margin-bottom: 1.5rem;
     }
     .login-card {
       width: 100%;

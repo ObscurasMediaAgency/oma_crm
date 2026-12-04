@@ -3,20 +3,42 @@
 // components according to the Material 3 design spec.
 // Learn more about theming and how to use it for your application's
 // custom components at https://material.angular.dev/guide/theming
+@use 'sass:map';
 @use '@angular/material' as mat;
+
+// Steel-Blue-Tonpalette für den Light-Mode (gleiche Tonstufen wie die Material-Paletten).
+$steel-blue-palette: (
+  0: #000000,
+  10: #0b1f33,
+  20: #15324f,
+  25: #1d3f62,
+  30: #264d74,
+  35: #2e5b86,
+  40: #3a6d9c,
+  50: #4a80b3,
+  60: #5f97c8,
+  70: #7db1dd,
+  80: #9fcbef,
+  90: #cfe6fb,
+  95: #e8f3fc,
+  98: #f6fafd,
+  99: #fbfdfe,
+  100: #ffffff,
+  error: map.get(mat.$red-palette, error),
+);
 
 // Design-Tokens: Hell- und Dunkelmodus. Kontraste sind so gewählt, dass Text
 // im Dunkelmodus mindestens WCAG AA (4.5:1) auf den Flächen erreicht.
 $crm-light: (
-  bg: #f4f5fb,
-  glow: rgba(109, 74, 255, 0.10),
+  bg: #eef3f8,
+  glow: rgba(70, 130, 180, 0.14),
   surface: #ffffff,
-  surface-raised: #f7f8fc,
-  border: rgba(20, 24, 45, 0.08),
-  text: #171a2b,
-  text-muted: #5a6078,
-  accent: #6d4aff,
-  accent-soft: rgba(109, 74, 255, 0.10),
+  surface-raised: #f5f8fb,
+  border: rgba(35, 60, 90, 0.10),
+  text: #1b2a3c,
+  text-muted: #56657a,
+  accent: #3f6f9f,
+  accent-soft: rgba(70, 130, 180, 0.12),
   success: #15803d,
   success-soft: #dcfce7,
   warning: #92400e,
@@ -25,7 +47,7 @@ $crm-light: (
   danger-soft: #fee2e2,
   neutral: #4b5160,
   neutral-soft: #e9ebf2,
-  shadow: "0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.06)",
+  shadow: "0 1px 2px rgba(30, 50, 80, 0.05), 0 8px 24px rgba(30, 50, 80, 0.08)",
 );
 
 $crm-dark: (
@@ -66,12 +88,12 @@ $crm-dark: (
   --mat-sys-outline-variant: var(--crm-border);
 }
 
-@mixin crm-material-theme($type) {
+@mixin crm-material-theme($type, $primary: mat.$violet-palette) {
   @include mat.theme(
     (
       color: (
         theme-type: $type,
-        primary: mat.$violet-palette,
+        primary: $primary,
         tertiary: mat.$cyan-palette,
       ),
       typography: Inter,
@@ -82,7 +104,7 @@ $crm-dark: (
 
 html {
   height: 100%;
-  @include crm-material-theme(light);
+  @include crm-material-theme(light, $steel-blue-palette);
 }
 
 body {
